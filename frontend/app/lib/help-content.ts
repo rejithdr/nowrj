@@ -63,6 +63,21 @@ const listener: HelpRole = {
       ],
     },
     {
+      slug: "activity",
+      title: "Know when you'll be on air",
+      summary: "My activity shows what happened to everything you sent, and when it will be read.",
+      open: { label: "My activity", href: "/activity" },
+      steps: [
+        { text: "Tap your name at the top, then “My activity”. An orange dot by your name means something changed." },
+        { text: "Before each show the RJ picks what they'll read. Until then you see “Sent” and the time the RJ picks." },
+        { text: "If yours is picked, you see “Picked!” and roughly when, like 9:15–9:30. Tap “Add to calendar” and your phone reminds you 5 minutes before." },
+        { text: "Tap “Tell friends to tune in” to send a picture card to WhatsApp Status, Instagram or Facebook. Friends who open it can dedicate one back to you." },
+        { text: "During the show you may see “Going on air in about 5 minutes”. Tune in!" },
+        { text: "Afterwards, “You were on air!” lets you share “Share: I was on air”. If it wasn't picked, tap “Send it to the next show”." },
+      ],
+      tips: ["To be reminded of a show every day, tap “Remind me” on its programme page."],
+    },
+    {
       slug: "react",
       title: "Like, Fire and vote in polls",
       summary: "Tell the RJ you are enjoying the show.",
@@ -215,6 +230,20 @@ const rj: HelpRole = {
         "If your station claims a programme, it becomes the station's. You will be asked to agree.",
         "Network programmes are set by the network office, so you cannot rename them.",
       ],
+    },
+    {
+      slug: "review",
+      title: "Pick requests before your show",
+      summary: "At your review time, choose what you'll read and roughly when. Listeners find out straight away.",
+      open: { label: "Listener messages", href: "/rj/dashboard" },
+      steps: [
+        { text: "Set your review time when you add or edit a programme: “When the RJ picks listener requests”, for example 1 hour before the show." },
+        { text: "Tap “Remind me to review” under the programme so your phone's calendar reminds you." },
+        { text: "At review time, open “Listener messages”. Under each one, tap a time after “Pick for” (each is a 15-minute part of the show), or “Not today”." },
+        { text: "The listener sees “Picked!” with the time, and can tell friends to tune in. Tap “Change” to move it." },
+        { text: "During the show, tap “Going on air soon” (Now, ~5 min or ~10 min) just before you read one, then “Played” or “Read on air” as usual." },
+      ],
+      tips: ["Messages marked “After review” arrived late. You can still pick them.", "“Don't read on air” messages can't be picked or announced."],
     },
     {
       slug: "live-queue",

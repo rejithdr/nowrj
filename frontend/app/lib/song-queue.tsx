@@ -5,6 +5,7 @@ import { Flame, Heart, MessageCircle, MessageCircleQuestion, Music, Phone, Thumb
 import { api, Notice } from "./ui";
 import { wording, type InteractionType, type MessageKind } from "./interaction";
 import PollManager from "./poll-manager";
+import { hmRange } from "./moment";
 import type { Poll } from "./poll-types";
 
 type QueueRequest = {
@@ -21,6 +22,12 @@ type QueueRequest = {
   /** false the first time it appears in a queue. */
   seen?: boolean;
   createdAt: string;
+  /** Picked at the review for a 15-minute part of the show (0 = the first). */
+  plannedSlot?: number | null;
+  goingOnAirAt?: string | null;
+  goingOnAirIn?: number | null;
+  /** Arrived after the RJ's review time. */
+  late?: boolean;
 };
 type Counts = { messages: number; readOnAir: number; senders: number; likes: number; fires: number; votes?: number; callTaps: number; total: number };
 type QueueShow = {
@@ -30,6 +37,9 @@ type QueueShow = {
   startsAt: string;
   endsAt: string;
   live: boolean;
+  /** When the RJ reviews requests (null: no set time), and how many 15-minute parts the show has. */
+  reviewAt?: string | null;
+  slots?: number;
   counts?: Counts;
   polls?: Poll[];
   requests: QueueRequest[];
@@ -37,6 +47,14 @@ type QueueShow = {
 
 const clock = (iso: string) =>
   new Date(iso).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false });
+const hm = (d: Date) => d.toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit" });
+const SLOT_MS = 15 * 60 * 1000;
+/** The start and end of one 15-minute part of a show. */
+function slotTimes(show: { startsAt: string; endsAt: string }, slot: number) {
+  const from = new Date(new Date(show.startsAt).getTime() + slot * SLOT_MS);
+  const to = new Date(Math.min(from.getTime() + SLOT_MS, new Date(show.endsAt).getTime()));
+  return { from, to };
+}
 
 const KIND: Record<MessageKind, { label: string; Icon: typeof Music; done: string }> = {
   song: { label: "Song", Icon: Music, done: "Played" },
@@ -48,7 +66,9 @@ const KIND: Record<MessageKind, { label: string; Icon: typeof Music; done: strin
 /**
  * Song requests, dedications, messages and questions for live and upcoming
  * shows, with each show's interaction count; refreshes every 30 seconds.
- * Opening the queue tells listeners their messages were seen. The RJ
+ * Opening the queue tells listeners their messages were seen. At the RJ's
+ * review time they pick what they will read and roughly when; during the
+ * show "Going on air soon" tells the listener to tune in. The RJ
  * dashboard uses the RJ's queue; the station dashboard passes the station's
  * queue as `path`.
  */
@@ -73,6 +93,20 @@ export default function SongQueue({ path = "/shows/song-requests/rj", readOnly =
     return () => clearInterval(timer);
   }, [load]);
 
+  async function send(id: string, path: string, body: object, failText: string) {
+    setBusy(id);
+    try {
+      await api(`/shows/song-requests/${id}/${path}`, { method: "PATCH", body: JSON.stringify(body) });
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : failText);
+    } finally {
+      setBusy(null);
+    }
+  }
+  const pick = (id: string, slot: number | null) => send(id, "pick", { slot }, "Could not plan it.");
+  const soon = (id: string, minutes: number | null) => send(id, "on-air-soon", { minutes }, "Could not tell the listener.");
+
   async function mark(id: string, status: "played" | "skipped" | "new") {
     setBusy(id);
     try {
@@ -95,7 +129,16 @@ export default function SongQueue({ path = "/shows/song-requests/rj", readOnly =
     <div className="mt-3 space-y-5">
       {shows.map((show) => {
         const words = wording[show.interactionType ?? "song"];
-        const waiting = show.requests.filter((r) => r.status === "new");
+        // Picked ones first, in the order they are planned.
+        const waiting = show.requests
+          .filter((r) => r.status === "new")
+          .sort((a, b) => (a.plannedSlot ?? 99) - (b.plannedSlot ?? 99));
+        const now = new Date();
+        const started = new Date(show.startsAt) <= now;
+        const signalOpen = new Date(show.startsAt).getTime() - 15 * 60 * 1000 <= now.getTime() && now < new Date(show.endsAt);
+        const reviewAt = show.reviewAt ? new Date(show.reviewAt) : null;
+        const reviewDue = reviewAt && reviewAt <= now && !started;
+        const slotCount = show.slots ?? 1;
         const handled = show.requests.filter((r) => r.status !== "new");
         const c = show.counts;
         return (
@@ -119,6 +162,15 @@ export default function SongQueue({ path = "/shows/song-requests/rj", readOnly =
                 <span className="inline-flex items-center gap-1"><Phone size={12} aria-hidden="true" /> {c.callTaps} call taps</span>
               </p>
             ) : null}
+            {!readOnly && !started && waiting.length ? (
+              <p className={`mt-2 rounded-lg px-3 py-2 text-sm ${reviewDue ? "bg-orange-50 font-semibold text-orange-900" : "bg-zinc-50 text-zinc-700"}`}>
+                {reviewAt
+                  ? reviewDue
+                    ? "Review time: pick the ones you'll read and choose roughly when. Listeners see it straight away."
+                    : `Review at ${hm(reviewAt)}: pick the ones you'll read, so listeners know before the show.`
+                  : "Pick the ones you'll read and choose roughly when. Listeners see it straight away."}
+              </p>
+            ) : null}
             {show.polls ? (
               <PollManager
                 showId={show.showId}
@@ -139,10 +191,11 @@ export default function SongQueue({ path = "/shows/song-requests/rj", readOnly =
                   const title =
                     kind === "song" ? r.songTitle : kind === "dedication" ? `For ${r.dedicatedTo}` : `“${r.message}”`;
                   return (
-                    <li key={r.id} className={`flex flex-wrap items-start justify-between gap-2 p-3 ${done ? "bg-zinc-50" : ""}`}>
+                    <li key={r.id} className={`p-3 ${done ? "bg-zinc-50" : ""}`}>
                       <div className="min-w-0">
                         <p className="flex flex-wrap items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-zinc-500">
                           <k.Icon size={12} aria-hidden="true" /> {k.label}
+                          {r.late ? <span className="rounded-full bg-amber-50 px-1.5 py-0.5 normal-case tracking-normal text-amber-800">After review</span> : null}
                           {r.seen === false ? <span className="rounded-full bg-orange-100 px-1.5 py-0.5 normal-case tracking-normal text-orange-800">New</span> : null}
                           {r.okOnAir === true ? (
                             <span className="rounded-full bg-emerald-50 px-1.5 py-0.5 normal-case tracking-normal text-emerald-800">OK to read on air</span>
@@ -166,26 +219,88 @@ export default function SongQueue({ path = "/shows/song-requests/rj", readOnly =
                         </p>
                       </div>
                       {readOnly ? (
-                        done ? <span className="text-sm text-zinc-500">{r.status === "played" ? k.done : "Skipped"}</span> : null
-                      ) : !done ? (
-                        <div className="flex gap-2">
-                          <button
-                            type="button"
-                            disabled={busy === r.id || new Date(show.startsAt) > new Date()}
-                            title={new Date(show.startsAt) > new Date() ? "Opens when the show starts" : undefined}
-                            onClick={() => void mark(r.id, "played")}
-                            className="min-h-9 rounded-full bg-emerald-600 px-3 text-sm font-semibold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-40"
-                          >
-                            {k.done}
-                          </button>
-                          <button type="button" disabled={busy === r.id} onClick={() => void mark(r.id, "skipped")} className="min-h-9 rounded-full border border-zinc-300 bg-white px-3 text-sm font-semibold text-zinc-700 hover:bg-zinc-50 disabled:opacity-60">
-                            Skip
-                          </button>
-                        </div>
-                      ) : (
-                        <button type="button" disabled={busy === r.id} onClick={() => void mark(r.id, "new")} className="text-sm font-semibold text-zinc-600 hover:underline">
-                          {r.status === "played" ? k.done : "Skipped"} · Undo
+                        <p className="mt-1 text-sm text-zinc-500">
+                          {done
+                            ? r.status === "played" ? k.done : "Skipped"
+                            : r.plannedSlot != null
+                              ? `Planned ${hmRange(slotTimes(show, r.plannedSlot).from, slotTimes(show, r.plannedSlot).to)}`
+                              : null}
+                        </p>
+                      ) : done ? (
+                        <button type="button" disabled={busy === r.id} onClick={() => void mark(r.id, "new")} className="mt-1 text-sm font-semibold text-zinc-600 hover:underline">
+                          {r.status === "played" ? k.done : started ? "Skipped" : "Not today"} · Undo
                         </button>
+                      ) : (
+                        <div className="mt-2 space-y-2">
+                          {r.okOnAir !== false ? (
+                            r.plannedSlot != null ? (
+                              <p className="flex flex-wrap items-center gap-2 text-sm">
+                                <span className="rounded-full bg-emerald-50 px-2.5 py-1 font-semibold text-emerald-800">
+                                  Planned {hmRange(slotTimes(show, r.plannedSlot).from, slotTimes(show, r.plannedSlot).to)}
+                                </span>
+                                <button type="button" disabled={busy === r.id} onClick={() => void pick(r.id, null)} className="font-semibold text-zinc-600 hover:underline">
+                                  Change
+                                </button>
+                              </p>
+                            ) : (
+                              <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Pick for">
+                                <span className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Pick for</span>
+                                {Array.from({ length: slotCount }, (_, slot) => (
+                                  <button
+                                    key={slot}
+                                    type="button"
+                                    disabled={busy === r.id || slotTimes(show, slot).to <= now}
+                                    onClick={() => void pick(r.id, slot)}
+                                    className="min-h-9 rounded-full border border-emerald-300 bg-white px-3 text-sm font-semibold text-emerald-800 hover:bg-emerald-50 disabled:opacity-40"
+                                  >
+                                    {hm(slotTimes(show, slot).from)}
+                                  </button>
+                                ))}
+                              </div>
+                            )
+                          ) : null}
+                          {signalOpen && r.okOnAir !== false ? (
+                            r.goingOnAirAt ? (
+                              <p className="flex flex-wrap items-center gap-2 text-sm">
+                                <span className="rounded-full bg-orange-50 px-2.5 py-1 font-semibold text-orange-800">
+                                  Listener told: on air {r.goingOnAirIn ? `in about ${r.goingOnAirIn} min` : "now"}
+                                </span>
+                                <button type="button" disabled={busy === r.id} onClick={() => void soon(r.id, null)} className="font-semibold text-zinc-600 hover:underline">
+                                  Undo
+                                </button>
+                              </p>
+                            ) : (
+                              <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Going on air soon">
+                                <span className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Going on air soon</span>
+                                {[0, 5, 10].map((m) => (
+                                  <button
+                                    key={m}
+                                    type="button"
+                                    disabled={busy === r.id}
+                                    onClick={() => void soon(r.id, m)}
+                                    className="min-h-9 rounded-full border border-orange-300 bg-white px-3 text-sm font-semibold text-orange-800 hover:bg-orange-50 disabled:opacity-40"
+                                  >
+                                    {m ? `~${m} min` : "Now"}
+                                  </button>
+                                ))}
+                              </div>
+                            )
+                          ) : null}
+                          <div className="flex gap-2">
+                            <button
+                              type="button"
+                              disabled={busy === r.id || !started}
+                              title={!started ? "Opens when the show starts" : undefined}
+                              onClick={() => void mark(r.id, "played")}
+                              className="min-h-9 rounded-full bg-emerald-600 px-3 text-sm font-semibold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-40"
+                            >
+                              {k.done}
+                            </button>
+                            <button type="button" disabled={busy === r.id} onClick={() => void mark(r.id, "skipped")} className="min-h-9 rounded-full border border-zinc-300 bg-white px-3 text-sm font-semibold text-zinc-700 hover:bg-zinc-50 disabled:opacity-60">
+                              {started ? "Skip" : "Not today"}
+                            </button>
+                          </div>
+                        </div>
                       )}
                     </li>
                   );

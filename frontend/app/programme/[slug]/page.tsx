@@ -7,6 +7,7 @@ import TakePart from "../../lib/take-part";
 import PrivateComment from "../../lib/private-comment";
 import type { Metadata } from "next";
 import ShareButton from "../../lib/share-button";
+import CalendarButton from "../../lib/calendar-links";
 
 export const instant = false;
 
@@ -39,6 +40,9 @@ export default async function ProgrammePage({ params }: { params: Promise<{ slug
             programmeId={programme.id}
             text={`Listen to ${programme.name}${programme.hosts.length ? ` with ${programme.hosts.map((h) => h.name).join(", ")}` : ""}${programme.station ? ` on ${programme.station.name}` : ""}. Request songs and call in on NowRJ:`}
           />
+          {programme.scheduleText ? (
+            <CalendarButton feedPath={`/calendar/programme/${programme.slug}.ics`} subscribe label="Remind me" />
+          ) : null}
           <ReportButton targetType="programme" targetId={programme.id} label="Report this programme" />
         </div>
 
@@ -96,7 +100,7 @@ export default async function ProgrammePage({ params }: { params: Promise<{ slug
 
       <PrivateComment programmeId={programme.id} />
 
-      <div className="pb-8">
+      <div id="shows" className="scroll-mt-4 pb-8">
         <ShowsNow shows={shows} empty="No show in the next 24 hours. Check the weekly schedule above." />
       </div>
     </PageFrame>

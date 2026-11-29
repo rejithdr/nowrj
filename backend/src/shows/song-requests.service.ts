@@ -17,6 +17,7 @@ import { CONTACT_RULE_MESSAGE, hasContactDetails } from './text-rules';
 import { isRepeatAiring } from '../recordings/airings';
 import { pollsForShows } from '../polls/polls';
 import { onAirName, readOnAirConsent } from './on-air';
+import { arrivedAfterReview, canSignalOnAir, reviewAt, slotCount, slotRange, validSlot } from './review-rules';
 
 /** The same limit applies to song requests and to questions. */
 export const MAX_REQUESTS_PER_SHOW = 3;
@@ -81,6 +82,10 @@ type QueueRow = {
   status: string | null;
   createdAt: string | null;
   listenerName: string | null;
+  reviewMinutesBefore: number;
+  plannedSlot: number | null;
+  goingOnAirAt: string | null;
+  goingOnAirIn: number | null;
 };
 
 type ShowCounts = { messages: number; readOnAir: number; senders: number; likes: number; fires: number; votes: number; callTaps: number; total: number };
@@ -203,9 +208,22 @@ export class SongRequestsService {
       where: { listenerId, showOccurrenceId: occurrenceId },
       order: { createdAt: 'ASC' },
     });
+    const [show] = await this.dataSource.query(
+      `SELECT o."startsAt", o."endsAt", p."reviewMinutesBefore" FROM show_occurrences o JOIN programmes p ON p.id = o."programmeId" WHERE o.id = $1`,
+      [occurrenceId],
+    );
+    const startsAt = show ? new Date(show.startsAt) : null;
+    const endsAt = show ? new Date(show.endsAt) : null;
     return {
       max: MAX_REQUESTS_PER_SHOW,
-      requests: rows.map((r) => this.forListener(r)),
+      /** When the RJ picks requests for this show (null: no set time). */
+      reviewAt: startsAt ? reviewAt(startsAt, show.reviewMinutesBefore) : null,
+      requests: rows.map((r) => ({
+        ...this.forListener(r),
+        planned: startsAt && endsAt && r.plannedSlot !== null ? slotRange(startsAt, endsAt, r.plannedSlot) : null,
+        goingOnAirAt: r.goingOnAirAt,
+        goingOnAirIn: r.goingOnAirIn,
+      })),
     };
   }
 
@@ -237,10 +255,13 @@ export class SongRequestsService {
   private group(rows: QueueRow[], now: Date, counts: Map<string, ShowCounts>) {
     const shows = new Map<string, {
       showId: string; programmeName: string; interactionType: SongRequestKind; startsAt: Date; endsAt: Date; live: boolean;
+      /** When the RJ reviews requests for this show (null: no set time), and how many 15-minute parts it has. */
+      reviewAt: Date | null; slots: number;
       counts: ShowCounts;
       requests: {
         id: string; kind: SongRequestKind; songTitle: string | null; artist: string | null; message: string | null;
         dedicatedTo: string | null; status: string; listenerName: string; okOnAir: boolean | null; seen: boolean; createdAt: Date;
+        plannedSlot: number | null; plannedFrom: Date | null; goingOnAirAt: Date | null; goingOnAirIn: number | null; late: boolean;
       }[];
     }>();
     for (const row of rows) {
@@ -254,13 +275,16 @@ export class SongRequestsService {
           startsAt,
           endsAt,
           live: startsAt <= now && now < endsAt,
+          reviewAt: reviewAt(startsAt, row.reviewMinutesBefore),
+          slots: slotCount(startsAt, endsAt),
           counts: counts.get(row.showId) ?? emptyCounts(),
           requests: [],
         });
       }
       if (row.id) {
         // Only the name the listener agreed may be read on air.
-        shows.get(row.showId)!.requests.push({
+        const show = shows.get(row.showId)!;
+        show.requests.push({
           id: row.id,
           kind: row.kind ?? 'song',
           songTitle: row.songTitle,
@@ -272,6 +296,11 @@ export class SongRequestsService {
           okOnAir: row.okOnAir,
           seen: Boolean(row.seenAt),
           createdAt: new Date(row.createdAt!),
+          plannedSlot: row.plannedSlot,
+          plannedFrom: row.plannedSlot === null ? null : slotRange(show.startsAt, show.endsAt, row.plannedSlot).from,
+          goingOnAirAt: row.goingOnAirAt ? new Date(row.goingOnAirAt) : null,
+          goingOnAirIn: row.goingOnAirIn,
+          late: arrivedAfterReview(new Date(row.createdAt!), show.startsAt, row.reviewMinutesBefore),
         });
       }
     }
@@ -321,7 +350,8 @@ export class SongRequestsService {
   private queue(filterSql: string, param: string, now: Date) {
     return this.dataSource.query(
       `
-      SELECT o.id AS "showId", o."startsAt", o."endsAt", p.name AS "programmeName", p."interactionType",
+      SELECT o.id AS "showId", o."startsAt", o."endsAt", p.name AS "programmeName", p."interactionType", p."reviewMinutesBefore",
+             r."plannedSlot", r."goingOnAirAt", r."goingOnAirIn",
              r.id, r.kind, r."songTitle", r.artist, r.message, r.status, r."createdAt",
              r."dedicatedTo", r."nameOnAir", r."okOnAir", r."seenAt", r."seenBy",
              l."displayName" AS "listenerName"
@@ -369,18 +399,7 @@ export class SongRequestsService {
       throw new BadRequestException('Status must be played, skipped or new.');
     }
     const m = this.dataSource.manager;
-    const request = await m.findOneBy(SongRequest, { id: requestId });
-    // Guest questions are handled through /guest-sessions.
-    if (!request?.showOccurrenceId) throw new NotFoundException('Request not found.');
-    const show = await m.findOneBy(ShowOccurrence, { id: request.showOccurrenceId });
-    if (!show) throw new NotFoundException('Show not found.');
-
-    const rj = assertRjCanAct(await m.findOne(Rj, { where: { ownerListener: { id: listenerId } } }));
-    const isHost = rj ? await m.existsBy(ShowOccurrenceHost, { occurrenceId: show.id, rjId: rj.id }) : false;
-    const isStation = await hasStationAccess(m, listenerId, show.stationId, 'programmes', 'edit');
-    if (!isHost && !isStation) {
-      throw new ForbiddenException('Only the RJs hosting this show, or its station, can handle its requests.');
-    }
+    const { request, show } = await this.handleable(listenerId, requestId);
 
     if (status === 'played' && show.startsAt.getTime() > now.getTime()) {
       throw new BadRequestException(
@@ -395,5 +414,69 @@ export class SongRequestsService {
     request.handledAt = status === 'new' ? null : new Date();
     await m.save(request);
     return { id: request.id, status: request.status };
+  }
+
+  /** The request and its show, if this person hosts the show or has Programmes edit at its station. */
+  private async handleable(listenerId: string, requestId: string) {
+    const m = this.dataSource.manager;
+    const request = await m.findOneBy(SongRequest, { id: requestId });
+    // Guest questions are handled through /guest-sessions.
+    if (!request?.showOccurrenceId) throw new NotFoundException('Request not found.');
+    const show = await m.findOneBy(ShowOccurrence, { id: request.showOccurrenceId });
+    if (!show) throw new NotFoundException('Show not found.');
+
+    const rj = assertRjCanAct(await m.findOne(Rj, { where: { ownerListener: { id: listenerId } } }));
+    const isHost = rj ? await m.existsBy(ShowOccurrenceHost, { occurrenceId: show.id, rjId: rj.id }) : false;
+    const isStation = await hasStationAccess(m, listenerId, show.stationId, 'programmes', 'edit');
+    if (!isHost && !isStation) {
+      throw new ForbiddenException('Only the RJs hosting this show, or its station, can handle its requests.');
+    }
+    return { request, show };
+  }
+
+  /**
+   * At the review: plan a request for one 15-minute part of the show
+   * (slot 0 = the first), or take the plan back (slot null). The listener
+   * sees the planned time in My activity.
+   */
+  async pick(listenerId: string, requestId: string, slot: unknown, now = new Date()) {
+    const { request, show } = await this.handleable(listenerId, requestId);
+    if (show.status !== 'scheduled' || show.endsAt.getTime() <= now.getTime()) {
+      throw new BadRequestException('This show has ended.');
+    }
+    if (request.status !== 'new') throw new BadRequestException('Undo it first: it is already marked.');
+    if (request.okOnAir === false) throw new BadRequestException('The listener asked for this not to be read on air.');
+    const value = validSlot(slot, show.startsAt, show.endsAt);
+    if (typeof value === 'string') throw new BadRequestException(value);
+    request.plannedSlot = value;
+    request.pickedAt = value === null ? null : now;
+    if (value === null) {
+      request.goingOnAirAt = null;
+      request.goingOnAirIn = null;
+    }
+    await this.dataSource.manager.save(request);
+    return { id: request.id, plannedSlot: request.plannedSlot };
+  }
+
+  /**
+   * "Going on air soon": the listener is told it is coming up in about
+   * 0, 5 or 10 minutes. Null takes it back.
+   */
+  async onAirSoon(listenerId: string, requestId: string, minutes: unknown, now = new Date()) {
+    const { request, show } = await this.handleable(listenerId, requestId);
+    if (minutes !== null && minutes !== 0 && minutes !== 5 && minutes !== 10) {
+      throw new BadRequestException('Choose now, about 5 minutes or about 10 minutes.');
+    }
+    if (minutes !== null) {
+      if (show.status !== 'scheduled' || !canSignalOnAir(show.startsAt, show.endsAt, now)) {
+        throw new BadRequestException('You can use this from 15 minutes before the show until it ends.');
+      }
+      if (request.status !== 'new') throw new BadRequestException('Undo it first: it is already marked.');
+      if (request.okOnAir === false) throw new BadRequestException('The listener asked for this not to be read on air.');
+    }
+    request.goingOnAirAt = minutes === null ? null : now;
+    request.goingOnAirIn = minutes === null ? null : (minutes as number);
+    await this.dataSource.manager.save(request);
+    return { id: request.id, goingOnAirAt: request.goingOnAirAt, goingOnAirIn: request.goingOnAirIn };
   }
 }

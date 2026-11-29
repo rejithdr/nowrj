@@ -81,6 +81,10 @@ export class Programme {
   @Column({ type: 'varchar', length: 200, nullable: true })
   participationPrompt: string | null;
 
+  /** The RJ reviews listener requests this many minutes before each show (0 = no set review time). */
+  @Column({ type: 'smallint', default: 60 })
+  reviewMinutesBefore: number;
+
   @CreateDateColumn()
   createdAt: Date;
 

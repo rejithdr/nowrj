@@ -16,6 +16,9 @@ type MyRequest = {
   seenBy?: "rj" | "station" | null;
   /** Guest sessions: the question is for the guest or the RJ. */
   askedOf?: "guest" | "rj";
+  /** Picked at the RJ's review for this part of the show. */
+  planned?: { from: string; to: string } | null;
+  goingOnAirAt?: string | null;
 };
 
 type NameOnAir = "display" | "first" | "none";
@@ -56,10 +59,14 @@ const NOT_DONE: Record<MessageKind, string> = {
 /** Guest questions (Ask the guest): "played" means used in the recording. */
 const guestStatusText: Record<string, string> = { new: "Asked", played: "Used in the recording ✓", skipped: "Not used this time" };
 
+const hm = (iso: string) => new Date(iso).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit" });
+
 function statusText(r: MyRequest) {
   const kind = r.kind ?? "song";
   if (r.status === "played") return DONE[kind];
   if (r.status === "skipped") return NOT_DONE[kind];
+  if (r.goingOnAirAt) return "Going on air soon!";
+  if (r.planned) return `Picked: about ${hm(r.planned.from)}`;
   if (r.seenBy === "rj") return "Seen by RJ";
   if (r.seenBy === "station") return "Seen by the station";
   return "Sent";
@@ -107,6 +114,7 @@ export default function SongRequestButton({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [sent, setSent] = useState("");
+  const [reviewAt, setReviewAt] = useState<string | null>(null);
 
   const base = guest ? `/guest-sessions/${showId}/questions` : `/shows/${showId}/song-requests`;
 
@@ -127,9 +135,16 @@ export default function SongRequestButton({
       const prefs = loadPrefs();
       setNameOnAir(prefs.nameOnAir);
       setOkOnAir(prefs.okOnAir);
-      const data = await api<{ max: number; requests: MyRequest[] }>(`${base}/mine`);
+      const data = await api<{ max: number; requests: MyRequest[]; reviewAt?: string | null }>(`${base}/mine`);
       setMine(data.requests);
       setMax(data.max);
+      setReviewAt(data.reviewAt ?? null);
+      // "Dedicate back" from a friend's shared moment: start a dedication for them.
+      const back = new URLSearchParams(window.location.search).get("dedicate");
+      if (back && !guest && mode !== "question") {
+        setKind("dedication");
+        setForm((f) => ({ ...f, dedicatedTo: back.slice(0, 60) }));
+      }
       setOpen(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : `Could not open ${words.items}.`);
@@ -367,7 +382,23 @@ export default function SongRequestButton({
           ) : (
             <p className="text-sm text-zinc-600">You&apos;ve sent all {max} for this {guest ? "guest" : "show"}.</p>
           )}
-          {sent ? <p className="mt-2 text-sm text-emerald-700" role="status">{sent}</p> : null}
+          {sent ? (
+            <p className="mt-2 text-sm text-emerald-700" role="status">
+              {sent}{" "}
+              {guest ? null : (
+                <a href="/activity" className="font-semibold underline">
+                  Follow it in My activity
+                </a>
+              )}
+            </p>
+          ) : null}
+          {!guest && reviewAt ? (
+            <p className="mt-2 text-xs text-zinc-600">
+              {new Date(reviewAt) > new Date()
+                ? `The RJ picks requests at ${hm(reviewAt)}. You'll see if yours is picked, and roughly when, in My activity.`
+                : "The RJ has already picked requests for this show. Yours may still be read if there's time."}
+            </p>
+          ) : null}
           {error ? <p className="mt-2 text-sm text-red-700" role="alert">{error}</p> : null}
         </div>
       ) : null}

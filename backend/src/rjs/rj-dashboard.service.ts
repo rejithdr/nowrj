@@ -1,3 +1,4 @@
+import { parseReviewMinutes } from '../shows/review-rules';
 import { assertNotNetworkStation } from '../orgs/invite-rules';
 import {
   BadRequestException,
@@ -46,7 +47,16 @@ export type ProgrammeInput = {
   /** One or more time slots: days of the week plus start and end time. */
   schedule?: SlotInput[];
   callInPhone?: string | null;
+  /** Minutes before each show when the RJ reviews requests (0 = no set time). */
+  reviewMinutesBefore?: unknown;
 };
+
+/** Reads the review time setting, if sent. */
+export function reviewSetting(value: unknown): { reviewMinutesBefore?: number } {
+  const minutes = parseReviewMinutes(value);
+  if (typeof minutes === 'string') throw new BadRequestException(minutes);
+  return minutes === undefined ? {} : { reviewMinutesBefore: minutes };
+}
 
 /** Weekday order: earliest first day, then earliest start time. */
 function bySlotOrder(
@@ -317,6 +327,7 @@ export class RjDashboardService {
         'p.noticeText AS "noticeText"',
         'p.participation AS "participation"',
         'p.participationPrompt AS "participationPrompt"',
+        'p.reviewMinutesBefore AS "reviewMinutesBefore"',
         'p.networkProgrammeId IS NOT NULL AS "isNetwork"',
         'p.isActive AS "isActive"',
         's.name AS "stationName"',
@@ -337,6 +348,7 @@ export class RjDashboardService {
         noticeText: string | null;
         participation: string;
         participationPrompt: string | null;
+        reviewMinutesBefore: number;
         isNetwork: boolean;
         isActive: boolean;
         stationName: string | null;
@@ -382,6 +394,7 @@ export class RjDashboardService {
       bySlotOrder({ daysOfWeek: a.days, startTime: a.startTime }, { daysOfWeek: b.days, startTime: b.startTime }),
     );
     const callInPhone = clean(input.callInPhone);
+    const review = reviewSetting(input.reviewMinutesBefore);
     const stationId = clean(input.stationId);
     const stationInviteId = clean(input.stationInviteId);
 
@@ -438,6 +451,7 @@ export class RjDashboardService {
           startTime: firstSlot?.startTime ?? null,
           endTime: firstSlot?.endTime ?? null,
           callInPhone,
+          ...review,
           stationId: stationId ?? null,
           stationInviteId: stationInviteId ?? null,
           createdByRjId: rj.id,
@@ -600,10 +614,11 @@ export class RjDashboardService {
       noticeText?: string | null;
       participation?: unknown;
       participationPrompt?: unknown;
+      reviewMinutesBefore?: unknown;
       confirmDrop?: unknown;
     },
   ) {
-    const settings = { ...programmeSettings(input), ...participationSettings(input) };
+    const settings = { ...programmeSettings(input), ...participationSettings(input), ...reviewSetting(input.reviewMinutesBefore) };
     const name = input.name === undefined ? undefined : clean(input.name);
     if (name !== undefined) {
       if (!name) throw new BadRequestException('Enter the programme name.');
@@ -635,6 +650,7 @@ export class RjDashboardService {
         noticeText: programme.noticeText,
         participation: programme.participation,
         participationPrompt: programme.participationPrompt,
+        reviewMinutesBefore: programme.reviewMinutesBefore,
       };
     });
   }

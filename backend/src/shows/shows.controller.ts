@@ -101,6 +101,18 @@ export class ShowsController {
     return this.songRequests.forStation(listenerId(req), stationId);
   }
 
+  /** At the review: plan a request for a 15-minute part of the show, or take the plan back. */
+  @Patch('song-requests/:requestId/pick')
+  pick(@Req() req: Request, @Param('requestId', ParseUUIDPipe) requestId: string, @Body() body: { slot?: unknown }) {
+    return this.songRequests.pick(listenerId(req), requestId, body?.slot ?? null);
+  }
+
+  /** "Going on air soon": tell the listener it is coming up. */
+  @Patch('song-requests/:requestId/on-air-soon')
+  onAirSoon(@Req() req: Request, @Param('requestId', ParseUUIDPipe) requestId: string, @Body() body: { minutes?: unknown }) {
+    return this.songRequests.onAirSoon(listenerId(req), requestId, body?.minutes ?? null);
+  }
+
   @Patch('song-requests/:requestId')
   setSongRequestStatus(
     @Req() req: Request,

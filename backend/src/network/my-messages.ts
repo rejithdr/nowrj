@@ -3,7 +3,8 @@ import type { Request } from 'express';
 import { DataSource } from 'typeorm';
 
 /** Counts behind the dot on the account menu. */
-export type Alerts = { replies: number; businessNew: number };
+/** activity: requests, dedications and messages whose status changed since the listener last opened My activity. */
+export type Alerts = { replies: number; businessNew: number; activity: number };
 
 /**
  * A listener's conversations in one place: private messages to programmes
@@ -25,10 +26,13 @@ export class MyMessagesService {
            WHERE l.status = 'new' AND l."withdrawnAt" IS NULL)
        + (SELECT count(*)::int FROM ad_lead_replies r JOIN ad_leads l ON l.id = r."leadId"
            JOIN advertiser_members am ON am."advertiserId" = l."advertiserId" AND am."listenerId" = $1
-           WHERE NOT r."fromBusiness" AND r."readAt" IS NULL AND l."withdrawnAt" IS NULL) AS "businessNew"`,
+           WHERE NOT r."fromBusiness" AND r."readAt" IS NULL AND l."withdrawnAt" IS NULL) AS "businessNew",
+         (SELECT count(*)::int FROM song_requests q JOIN listeners me ON me.id = q."listenerId"
+           WHERE q."listenerId" = $1 AND q."showOccurrenceId" IS NOT NULL
+             AND GREATEST(q."pickedAt", q."goingOnAirAt", q."handledAt") > GREATEST(COALESCE(me."activitySeenAt", '-infinity'), now() - interval '7 days')) AS activity`,
       [listenerId],
     );
-    return { replies: row.replies, businessNew: row.businessNew };
+    return { replies: row.replies, businessNew: row.businessNew, activity: row.activity };
   }
 
   async threads(listenerId: string) {

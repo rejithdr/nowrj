@@ -17,7 +17,7 @@ import { RjStationAffiliation } from '../rj-station-affiliation.entity';
 import { describeDays, sortSlots } from '../programmes/schedule-rules';
 import { clean, PHONE, transferProgrammeToStation, writeAudit } from './helpers';
 import { assertStationAccess } from '../orgs/access';
-import { programmeSettings } from '../rjs/rj-dashboard.service';
+import { programmeSettings, reviewSetting } from '../rjs/rj-dashboard.service';
 
 const OPEN = ['awaiting_rj', 'rejected_by_rj'] as const;
 
@@ -57,6 +57,7 @@ export class ClaimsService {
         noticeText: p.noticeText,
         participation: p.participation,
         participationPrompt: p.participationPrompt,
+        reviewMinutesBefore: p.reviewMinutesBefore,
         isNetwork: Boolean(p.networkProgrammeId),
         ownedByStation: p.ownerStationId === stationId,
         ownerRjName: owners.find((rj) => rj.id === p.ownerRjId)?.name ?? null,
@@ -116,16 +117,26 @@ export class ClaimsService {
     listenerId: string,
     stationId: string,
     programmeId: string,
-    input: { interactionType?: string; noticeText?: string | null; participation?: string; participationPrompt?: string | null },
+    input: {
+      interactionType?: string;
+      noticeText?: string | null;
+      participation?: string;
+      participationPrompt?: string | null;
+      reviewMinutesBefore?: unknown;
+    },
   ) {
-    const settings = { ...programmeSettings(input), ...participationSettings(input) };
+    const listenerSettings = { ...programmeSettings(input), ...participationSettings(input) };
+    const settings = { ...listenerSettings, ...reviewSetting(input.reviewMinutesBefore) };
     const m = this.dataSource.manager;
     await assertStationAccess(m, listenerId, stationId, 'programmes', 'edit');
     const programme = await m.findOneBy(Programme, { id: programmeId });
     if (!programme || programme.ownerStationId !== stationId) {
       throw new ForbiddenException('Only programmes your station owns can be changed here.');
     }
-    if (programme.networkProgrammeId) throw new ForbiddenException('The network office sets the name and settings of a network programme.');
+    // The review time is the station's own; the rest of a network programme's settings come from the network office.
+    if (programme.networkProgrammeId && Object.keys(listenerSettings).length) {
+      throw new ForbiddenException('The network office sets the name and settings of a network programme.');
+    }
     if (Object.keys(settings).length) await m.update(Programme, { id: programmeId }, settings);
     return { id: programmeId, ...settings };
   }

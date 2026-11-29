@@ -1,3 +1,4 @@
+import { reviewAt } from './review-rules';
 import { adsForShows } from '../ads/placement';
 import { VISIBLE_PROGRAMME } from '../orgs/visibility';
 import {
@@ -163,7 +164,7 @@ export class ShowsService {
       SELECT
         o.id, o."startsAt", o."endsAt", o.status,
         p.id AS "programmeId", p.name AS "programmeName", p.slug AS "programmeSlug", p."callInPhone",
-        p."interactionType", p."noticeText", p.participation, p."networkProgrammeId",
+        p."interactionType", p."noticeText", p.participation, p."networkProgrammeId", p."reviewMinutesBefore",
         COALESCE((SELECT ps."isRepeat" FROM programme_schedules ps WHERE ps.id = o."scheduleId"), false) AS "isRepeat",
         s.name AS "stationName", s.slug AS "stationSlug",
         i."stationName" AS "invitedStationName",
@@ -205,6 +206,8 @@ export class ShowsService {
           noticeText: (row.noticeText as string | null) ?? null,
           participation: (row.participation as string) ?? 'off',
         },
+        /** When the RJ picks requests for this show (null: no set time). */
+        reviewAt: reviewAt(startsAt, Number(row.reviewMinutesBefore ?? 0)),
         /** The station marked this time as a repeat of an earlier broadcast. */
         isRepeat: Boolean(row.isRepeat),
         networkProgrammeId: (row.networkProgrammeId as string | null) ?? null,

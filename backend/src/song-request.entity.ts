@@ -73,6 +73,24 @@ export class SongRequest {
   @Column({ type: 'timestamptz', nullable: true })
   handledAt: Date | null;
 
+  /** Picked at the RJ's review: which 15-minute part of the show it is planned for (0 = the first). */
+  @Column({ type: 'smallint', nullable: true })
+  plannedSlot: number | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  pickedAt: Date | null;
+
+  /** The RJ tapped "Going on air soon": when, and in about how many minutes (0, 5 or 10). */
+  @Column({ type: 'timestamptz', nullable: true })
+  goingOnAirAt: Date | null;
+
+  @Column({ type: 'smallint', nullable: true })
+  goingOnAirIn: number | null;
+
+  /** Set when the listener first shares it: the public link is /m/<code>. */
+  @Column({ type: 'varchar', length: 16, nullable: true })
+  shareCode: string | null;
+
   @CreateDateColumn({ type: 'timestamptz' })
   createdAt: Date;
 }

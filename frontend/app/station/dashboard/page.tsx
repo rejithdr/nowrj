@@ -16,7 +16,7 @@ import GuestSessions from "../../lib/guest-sessions";
 import NetworkCarry from "../../lib/network-carry";
 import TeamInbox from "../../lib/team-inbox";
 import { ParticipationSettings, type ParticipationMode } from "../../lib/participation-settings";
-import { InteractionSettings } from "../../lib/interaction-settings";
+import { InteractionSettings, ReviewTimeSetting } from "../../lib/interaction-settings";
 import type { InteractionType } from "../../lib/interaction";
 import { api, Card, inputClass, isSignedIn, Notice, primaryButton, quietButton, signInAndReturn, StatusPill } from "../../lib/ui";
 import { HelpHeading, HelpLink } from "../../lib/help";
@@ -49,6 +49,7 @@ type StationProgramme = {
   noticeText: string | null;
   participation?: ParticipationMode;
   participationPrompt?: string | null;
+  reviewMinutesBefore?: number;
   /** The station's copy of a network programme: name and settings come from the network office. */
   isNetwork?: boolean;
   ownedByStation: boolean;
@@ -329,6 +330,7 @@ function CallInEditor({ stationId, programme, onSaved }: { stationId: string; pr
   const [notice, setNotice] = useState(programme.noticeText ?? "");
   const [mode, setMode] = useState<ParticipationMode>(programme.participation ?? "off");
   const [prompt, setPrompt] = useState(programme.participationPrompt ?? "");
+  const [review, setReview] = useState(programme.reviewMinutesBefore ?? 60);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -354,6 +356,10 @@ function CallInEditor({ stationId, programme, onSaved }: { stationId: string; pr
           method: "PATCH",
           body: JSON.stringify({ interactionType: type, noticeText: notice.trim() || null, participation: mode, participationPrompt: prompt.trim() || null }),
         });
+      }
+      // The review time is the station's own, network programmes included.
+      if (review !== (programme.reviewMinutesBefore ?? 60)) {
+        await api(`${base}/settings`, { method: "PATCH", body: JSON.stringify({ reviewMinutesBefore: review }) });
       }
       setEditing(false);
       await onSaved();
@@ -390,6 +396,7 @@ function CallInEditor({ stationId, programme, onSaved }: { stationId: string; pr
           <ParticipationSettings id={programme.id} mode={mode} prompt={prompt} onMode={setMode} onPrompt={setPrompt} />
         </>
       )}
+      <ReviewTimeSetting id={programme.id} minutes={review} onMinutes={setReview} />
       <div className="flex gap-2">
         <button type="button" onClick={() => void save()} disabled={busy} className={primaryButton}>
           {busy ? <LoaderCircle size={16} className="animate-spin" aria-hidden="true" /> : <Check size={16} aria-hidden="true" />}

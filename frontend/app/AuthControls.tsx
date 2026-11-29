@@ -17,7 +17,7 @@ type Me = {
   isSuperadmin: boolean;
 };
 
-type Alerts = { replies: number; businessNew: number };
+type Alerts = { replies: number; businessNew: number; activity?: number };
 
 const badge = "ml-2 inline-flex min-w-5 items-center justify-center rounded-full bg-orange-600 px-1.5 text-xs font-bold text-white";
 
@@ -137,12 +137,16 @@ export default function AuthControls() {
           {name.charAt(0).toUpperCase()}
         </span>
         <span className="max-w-24 truncate">{name}</span>
-        {alerts.replies + alerts.businessNew > 0 ? (
-          <span className="h-2.5 w-2.5 rounded-full bg-orange-600 ring-2 ring-white" aria-label={`${alerts.replies + alerts.businessNew} new`} />
+        {alerts.replies + alerts.businessNew + (alerts.activity ?? 0) > 0 ? (
+          <span className="h-2.5 w-2.5 rounded-full bg-orange-600 ring-2 ring-white" aria-label={`${alerts.replies + alerts.businessNew + (alerts.activity ?? 0)} new`} />
         ) : null}
         <ChevronDown size={14} aria-hidden="true" />
       </summary>
       <nav aria-label="Your account" className="absolute right-0 z-20 mt-2 w-60 rounded-xl border border-zinc-200 bg-white p-2 shadow-lg">
+        <a href="/activity" className={itemClass}>
+          My activity
+          {alerts.activity ? <span className={badge} aria-label={`${alerts.activity} updates`}>{alerts.activity}</span> : null}
+        </a>
         <a href="/messages" className={itemClass}>
           My messages
           {alerts.replies ? <span className={badge} aria-label={`${alerts.replies} new replies`}>{alerts.replies}</span> : null}

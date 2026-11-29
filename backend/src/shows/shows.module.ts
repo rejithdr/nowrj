@@ -10,11 +10,12 @@ import { ShowChangesService } from './show-changes.service';
 import { ScheduleException } from '../schedule-exception.entity';
 import { SongRequest } from '../song-request.entity';
 import { EngagementEvent } from '../engagement-event.entity';
+import { ActivityController, ActivityService, CalendarController, MomentController } from './activity';
 
 @Module({
   imports: [TypeOrmModule.forFeature([ShowOccurrence, ShowOccurrenceHost, EngagementEvent, SongRequest, ScheduleException])],
-  controllers: [ShowsController],
-  providers: [ShowsService, EngagementService, SongRequestsService, ShowChangesService],
+  controllers: [ShowsController, ActivityController, CalendarController, MomentController],
+  providers: [ShowsService, EngagementService, SongRequestsService, ShowChangesService, ActivityService],
   exports: [ShowsService],
 })
 export class ShowsModule {}

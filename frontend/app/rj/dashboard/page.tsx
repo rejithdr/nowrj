@@ -11,7 +11,8 @@ import UpcomingShows from "../../lib/show-changes";
 import SongQueue from "../../lib/song-queue";
 import { RjProfileEditor } from "../../lib/rj-profile";
 import GuestSessions from "../../lib/guest-sessions";
-import { InteractionSettings } from "../../lib/interaction-settings";
+import { InteractionSettings, ReviewTimeSetting } from "../../lib/interaction-settings";
+import CalendarButton from "../../lib/calendar-links";
 import { ParticipationSettings, type ParticipationMode } from "../../lib/participation-settings";
 import { emptySlot, SlotEditor, type SlotDraft } from "../../lib/slot-editor";
 import TeamInbox from "../../lib/team-inbox";
@@ -99,6 +100,7 @@ type MyProgramme = {
   noticeText: string | null;
   participation?: ParticipationMode;
   participationPrompt?: string | null;
+  reviewMinutesBefore?: number;
   /** A network office's programme: the office sets its name and RJs, the station its times. */
   isNetwork?: boolean;
   isActive: boolean;
@@ -912,6 +914,20 @@ function ProgrammeRow({
         </button>
       ) : null}
       {error ? <Notice kind="error" text={error} /> : null}
+      {programme.schedule.length && !editing && (programme.reviewMinutesBefore ?? 60) > 0 ? (
+        <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-zinc-600">
+          <span>
+            You pick requests{" "}
+            {(programme.reviewMinutesBefore ?? 60) < 60
+              ? `${programme.reviewMinutesBefore} minutes`
+              : (programme.reviewMinutesBefore ?? 60) === 60
+                ? "1 hour"
+                : `${(programme.reviewMinutesBefore ?? 60) / 60} hours`}{" "}
+            before each show.
+          </span>
+          <CalendarButton feedPath={`/calendar/programme/${programme.slug}.ics?review=1`} subscribe label="Remind me to review" />
+        </div>
+      ) : null}
       {programme.schedule.length && !editing ? <UpcomingShows programmeId={programme.id} /> : null}
     </li>
   );
@@ -925,6 +941,7 @@ function ProgrammeForm({ programme, onDone }: { programme: MyProgramme; onDone: 
   const [notice, setNotice] = useState(programme.noticeText ?? "");
   const [mode, setMode] = useState<ParticipationMode>(programme.participation ?? "off");
   const [prompt, setPrompt] = useState(programme.participationPrompt ?? "");
+  const [review, setReview] = useState(programme.reviewMinutesBefore ?? 60);
   const [slots, setSlots] = useState<SlotDraft[]>(
     programme.schedule.length
       ? programme.schedule.map((s) => ({ days: [...s.days], startTime: s.startTime.slice(0, 5), endTime: s.endTime.slice(0, 5), repeat: Boolean(s.repeat) }))
@@ -948,6 +965,7 @@ function ProgrammeForm({ programme, onDone }: { programme: MyProgramme; onDone: 
           noticeText: notice.trim() || null,
           participation: mode,
           participationPrompt: prompt.trim() || null,
+          reviewMinutesBefore: review,
           confirmDrop,
         }),
       });
@@ -997,6 +1015,7 @@ function ProgrammeForm({ programme, onDone }: { programme: MyProgramme; onDone: 
       </div>
       <InteractionSettings id={programme.id} type={type} notice={notice} onType={setType} onNotice={setNotice} />
       <ParticipationSettings id={programme.id} mode={mode} prompt={prompt} onMode={setMode} onPrompt={setPrompt} />
+      <ReviewTimeSetting id={programme.id} minutes={review} onMinutes={setReview} />
       {error ? <Notice kind="error" text={error} /> : null}
       <div className="flex gap-2">
         <button type="submit" disabled={busy} className={primaryButton}>

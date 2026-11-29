@@ -57,3 +57,30 @@ export function InteractionSettings({
     </fieldset>
   );
 }
+
+/** Minutes before the show; 0 = no set time. Matches the server's list. */
+export const REVIEW_CHOICES = [0, 15, 30, 45, 60, 90, 120, 180] as const;
+
+/** "I review requests … before the show": listeners are told when they'll know. */
+export function ReviewTimeSetting({ id, minutes, onMinutes }: { id: string; minutes: number; onMinutes: (minutes: number) => void }) {
+  return (
+    <div>
+      <label htmlFor={`review-${id}`} className={labelClass}>When the RJ picks listener requests</label>
+      <select
+        id={`review-${id}`}
+        value={minutes}
+        onChange={(e) => onMinutes(Number(e.target.value))}
+        className="min-h-11 w-full max-w-72 rounded-xl border border-zinc-300 bg-white px-3 text-zinc-900 focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-200"
+      >
+        {REVIEW_CHOICES.map((m) => (
+          <option key={m} value={m}>
+            {m === 0 ? "No set time" : m < 60 ? `${m} minutes before the show` : m === 60 ? "1 hour before the show" : `${m / 60} hours before the show`.replace("1.5 hours", "1½ hours")}
+          </option>
+        ))}
+      </select>
+      <p className="mt-1 text-xs text-zinc-500">
+        Listeners see this when they send. At that time the RJ picks what they&apos;ll read and roughly when, and listeners find out straight away.
+      </p>
+    </div>
+  );
+}
