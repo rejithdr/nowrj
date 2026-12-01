@@ -5,7 +5,7 @@ export const metadata: Metadata = { title: "Privacy Policy · NowRJ" };
 
 export default function PrivacyPage() {
   return (
-    <LegalPage title="Privacy Policy" effective="26 November 2026">
+    <LegalPage title="Privacy Policy" effective="2 December 2026">
       <p>
         NowRJ (nowrj.com) connects radio listeners with RJs and their programmes. It is run by <strong>Now On FM</strong>,
         a partnership firm in India (&ldquo;we&rdquo;, &ldquo;us&rdquo;). This policy explains what personal data we collect,
@@ -43,6 +43,20 @@ export default function PrivacyPage() {
         <li><strong>Service providers:</strong> Amazon Web Services hosts NowRJ in Mumbai, India, and Google provides sign-in. They process data only for us.</li>
         <li><strong>Authorities:</strong> only when the law requires it.</li>
       </ul>
+
+      <h2>Cookies and what we keep on your phone</h2>
+      <p>
+        NowRJ uses only its own cookies. We use no advertising, social media or analytics cookies from other companies, and
+        we do not track you on other websites.
+      </p>
+      <ul>
+        <li><strong>Sign-in cookie</strong> (<code>connect.sid</code>): keeps you signed in. It holds a random code, not your details, and lasts until you sign out, or 7 days at most. NowRJ cannot keep you signed in without it.</li>
+        <li><strong>Phone ID</strong> (<code>nowrj_device</code>): a random ID so we count each phone once, for example one Like per phone while signed out, and the daily pilot counts described above. It does not say who you are and lasts up to 400 days. You can clear it at any time by clearing this site&rsquo;s cookies in your browser; NowRJ still works.</li>
+        <li><strong>Small notes in your browser</strong> that never leave your phone: the page to return to after you sign in, whether you have already been asked to sign in today, and your last choice of name for on-air reading, so the request form remembers it.</li>
+      </ul>
+      <p>
+        If we ever add cookies that are not needed to run NowRJ, we will ask you first and you will be able to say no.
+      </p>
 
       <h2>How long we keep it</h2>
       <p>
