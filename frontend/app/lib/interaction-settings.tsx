@@ -84,3 +84,18 @@ export function ReviewTimeSetting({ id, minutes, onMinutes }: { id: string; minu
     </div>
   );
 }
+
+/** "Listeners can ask for a call back": a button on live and coming shows; the studio calls them. */
+export function CallBackSetting({ id, on, onChange }: { id: string; on: boolean; onChange: (on: boolean) => void }) {
+  return (
+    <label htmlFor={`callback-${id}`} className="flex cursor-pointer items-start gap-3 rounded-xl border border-zinc-200 p-3">
+      <input id={`callback-${id}`} type="checkbox" checked={on} onChange={(e) => onChange(e.target.checked)} className="mt-1 h-5 w-5 accent-orange-600" />
+      <span>
+        <span className="block font-semibold text-zinc-900">Listeners can ask for a call back</span>
+        <span className="block text-xs text-zinc-500">
+          Shows a &ldquo;Request a call back&rdquo; button on live and coming shows. Their numbers appear in Listener messages for the studio to call.
+        </span>
+      </span>
+    </label>
+  );
+}

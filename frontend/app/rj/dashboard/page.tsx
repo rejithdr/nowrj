@@ -11,7 +11,7 @@ import UpcomingShows from "../../lib/show-changes";
 import SongQueue from "../../lib/song-queue";
 import { RjProfileEditor } from "../../lib/rj-profile";
 import GuestSessions from "../../lib/guest-sessions";
-import { InteractionSettings, ReviewTimeSetting } from "../../lib/interaction-settings";
+import { CallBackSetting, InteractionSettings, ReviewTimeSetting } from "../../lib/interaction-settings";
 import CalendarButton from "../../lib/calendar-links";
 import { ParticipationSettings, type ParticipationMode } from "../../lib/participation-settings";
 import { emptySlot, SlotEditor, type SlotDraft } from "../../lib/slot-editor";
@@ -101,6 +101,7 @@ type MyProgramme = {
   participation?: ParticipationMode;
   participationPrompt?: string | null;
   reviewMinutesBefore?: number;
+  callBack?: boolean;
   /** A network office's programme: the office sets its name and RJs, the station its times. */
   isNetwork?: boolean;
   isActive: boolean;
@@ -942,6 +943,7 @@ function ProgrammeForm({ programme, onDone }: { programme: MyProgramme; onDone: 
   const [mode, setMode] = useState<ParticipationMode>(programme.participation ?? "off");
   const [prompt, setPrompt] = useState(programme.participationPrompt ?? "");
   const [review, setReview] = useState(programme.reviewMinutesBefore ?? 60);
+  const [callBack, setCallBack] = useState(Boolean(programme.callBack));
   const [slots, setSlots] = useState<SlotDraft[]>(
     programme.schedule.length
       ? programme.schedule.map((s) => ({ days: [...s.days], startTime: s.startTime.slice(0, 5), endTime: s.endTime.slice(0, 5), repeat: Boolean(s.repeat) }))
@@ -966,6 +968,7 @@ function ProgrammeForm({ programme, onDone }: { programme: MyProgramme; onDone: 
           participation: mode,
           participationPrompt: prompt.trim() || null,
           reviewMinutesBefore: review,
+          callBack,
           confirmDrop,
         }),
       });
@@ -1016,6 +1019,7 @@ function ProgrammeForm({ programme, onDone }: { programme: MyProgramme; onDone: 
       <InteractionSettings id={programme.id} type={type} notice={notice} onType={setType} onNotice={setNotice} />
       <ParticipationSettings id={programme.id} mode={mode} prompt={prompt} onMode={setMode} onPrompt={setPrompt} />
       <ReviewTimeSetting id={programme.id} minutes={review} onMinutes={setReview} />
+      <CallBackSetting id={programme.id} on={callBack} onChange={setCallBack} />
       {error ? <Notice kind="error" text={error} /> : null}
       <div className="flex gap-2">
         <button type="submit" disabled={busy} className={primaryButton}>

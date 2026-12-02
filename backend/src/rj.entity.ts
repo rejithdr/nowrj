@@ -48,6 +48,10 @@ export class Rj {
   @Column({ type: 'varchar', length: 255, nullable: true })
   photoUrl: string | null;
 
+  /** Instagram handle, without the @. */
+  @Column({ type: 'varchar', length: 30, nullable: true })
+  instagram: string | null;
+
   @Column({ type: 'boolean', default: true })
   isActive: boolean;
 

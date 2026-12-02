@@ -164,12 +164,13 @@ export class ShowsService {
       SELECT
         o.id, o."startsAt", o."endsAt", o.status,
         p.id AS "programmeId", p.name AS "programmeName", p.slug AS "programmeSlug", p."callInPhone",
-        p."interactionType", p."noticeText", p.participation, p."networkProgrammeId", p."reviewMinutesBefore",
+        p."interactionType", p."noticeText", p.participation, p."networkProgrammeId", p."reviewMinutesBefore", p."callBack",
+        s.instagram AS "stationInstagram", s.frequency AS "stationFrequency",
         COALESCE((SELECT ps."isRepeat" FROM programme_schedules ps WHERE ps.id = o."scheduleId"), false) AS "isRepeat",
         s.name AS "stationName", s.slug AS "stationSlug",
         i."stationName" AS "invitedStationName",
         COALESCE((
-          SELECT json_agg(json_build_object('id', r.id, 'name', r.name, 'slug', r.slug, 'photoUrl', r."photoUrl") ORDER BY r.name)
+          SELECT json_agg(json_build_object('id', r.id, 'name', r.name, 'slug', r.slug, 'photoUrl', r."photoUrl", 'instagram', r.instagram) ORDER BY r.name)
           FROM show_occurrence_hosts h JOIN rjs r ON r.id = h."rjId"
           WHERE h."occurrenceId" = o.id
             AND r."isActive" = true
@@ -205,6 +206,8 @@ export class ShowsService {
           interactionType: (row.interactionType as 'song' | 'question') ?? 'song',
           noticeText: (row.noticeText as string | null) ?? null,
           participation: (row.participation as string) ?? 'off',
+          /** Listeners can ask the studio to call them back. */
+          callBack: Boolean(row.callBack),
         },
         /** When the RJ picks requests for this show (null: no set time). */
         reviewAt: reviewAt(startsAt, Number(row.reviewMinutesBefore ?? 0)),
@@ -212,10 +215,15 @@ export class ShowsService {
         isRepeat: Boolean(row.isRepeat),
         networkProgrammeId: (row.networkProgrammeId as string | null) ?? null,
         station: row.stationName
-          ? { name: row.stationName as string, slug: row.stationSlug as string }
+          ? {
+              name: row.stationName as string,
+              slug: row.stationSlug as string,
+              instagram: (row.stationInstagram as string | null) ?? null,
+              frequency: (row.stationFrequency as string | null) ?? null,
+            }
           : null,
         invitedStationName: (row.invitedStationName as string | null) ?? null,
-        hosts: row.hosts as { id: string; name: string; slug: string; photoUrl: string | null }[],
+        hosts: row.hosts as { id: string; name: string; slug: string; photoUrl: string | null; instagram: string | null }[],
         likes: row.likes as number,
         fires: row.fires as number,
         canReact: canReact({ startsAt, endsAt, status: row.status as string }, now),

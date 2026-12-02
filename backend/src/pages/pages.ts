@@ -1,3 +1,4 @@
+import { StationDetailsController } from './station-details';
 import { VISIBLE_PROGRAMME } from '../orgs/visibility';
 import { Controller, Get, Injectable, Module, NotFoundException, Param, Query } from '@nestjs/common';
 import { DataSource } from 'typeorm';
@@ -76,7 +77,7 @@ export class PagesService {
 
   async rj(slug: string) {
     const [rj] = await this.dataSource.query(
-      `SELECT r.id, r.name, r.slug, r."photoUrl", s.name AS "stationName", s.slug AS "stationSlug"
+      `SELECT r.id, r.name, r.slug, r."photoUrl", r.instagram, s.name AS "stationName", s.slug AS "stationSlug"
          FROM rjs r LEFT JOIN stations s ON s.id = r."stationId" AND s."isActive" = true
                     AND NOT EXISTS (SELECT 1 FROM hidden_stations hs WHERE hs.id = s.id)
         WHERE r.slug = $1 AND ${PUBLIC_RJ}`,
@@ -88,6 +89,7 @@ export class PagesService {
       name: rj.name,
       slug: rj.slug,
       photoUrl: rj.photoUrl,
+      instagram: rj.instagram as string | null,
       station: rj.stationName ? { name: rj.stationName, slug: rj.stationSlug } : null,
       programmes: await this.programmes(
         `EXISTS (SELECT 1 FROM programme_rjs pr WHERE pr."programmeId" = p.id AND pr."rjId" = $1)`,
@@ -114,7 +116,7 @@ export class PagesService {
 
   async station(slug: string) {
     const [station] = await this.dataSource.query(
-      `SELECT id, name, slug, city, state FROM stations s
+      `SELECT id, name, slug, city, state, instagram, frequency FROM stations s
         WHERE slug = $1 AND "isActive" = true AND NOT EXISTS (SELECT 1 FROM hidden_stations hs WHERE hs.id = s.id)`,
       [slug],
     );
@@ -124,6 +126,8 @@ export class PagesService {
       name: station.name,
       slug: station.slug,
       location: [station.city, station.state].filter(Boolean).join(', ') || null,
+      instagram: station.instagram as string | null,
+      frequency: station.frequency as string | null,
       programmes: await this.programmes(`p."stationId" = $1`, [station.id]),
     };
   }
@@ -155,5 +159,5 @@ export class PagesController {
   }
 }
 
-@Module({ controllers: [PagesController], providers: [PagesService] })
+@Module({ controllers: [PagesController, StationDetailsController], providers: [PagesService] })
 export class PagesModule {}

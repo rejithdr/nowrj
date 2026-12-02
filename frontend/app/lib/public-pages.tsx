@@ -4,6 +4,7 @@ import { SERVER_API_URL } from "./config";
 import AuthControls from "../AuthControls";
 import ShowCard, { type ApiShow } from "../ShowCard";
 import { ShowReactionsProvider } from "../ShowReactions";
+import FollowMenu from "./follow-menu";
 
 export type Host = { id: string; name: string; slug: string; photoUrl: string | null };
 export type ProgrammeSummary = {
@@ -146,6 +147,9 @@ export function ProgrammeRow({ programme, showHosts = true }: { programme: Progr
           <Clock size={13} aria-hidden="true" />
           {programme.scheduleText ?? "Schedule not set"}
         </p>
+        <div className="mt-2">
+          <FollowMenu programme={programme} hosts={programme.hosts} station={null} />
+        </div>
       </div>
     </article>
   );

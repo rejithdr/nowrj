@@ -28,7 +28,42 @@ type QueueRequest = {
   goingOnAirIn?: number | null;
   /** Arrived after the RJ's review time. */
   late?: boolean;
+  history?: History | null;
 };
+
+/** How often this listener has sent requests, tapped Call and asked for call backs at this station. */
+type History = { requests30: number; requestsAll: number; callTaps30: number; callTapsAll: number; callBacks30: number; callBacksAll: number };
+
+type CallBack = {
+  id: string;
+  listenerName: string;
+  /** Only for those who can act on it. */
+  phone: string | null;
+  note: string | null;
+  status: "new" | "called" | "no_answer" | "done";
+  createdAt: string;
+  history?: History | null;
+};
+
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+/** "This month: 5 requests · 3 call taps · In all: 23 requests · 9 call taps", or "First time". */
+function HistoryLine({ h }: { h: History | null | undefined }) {
+  if (!h) return null;
+  const first = h.requestsAll <= 1 && h.callTapsAll === 0 && h.callBacksAll <= 1;
+  if (first) return <span className="rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-800">First time</span>;
+  const part = (r: number, t: number, c: number) =>
+    [plural(r, "request"), t ? plural(t, "call tap") : null, c ? plural(c, "call back") : null].filter(Boolean).join(", ");
+  const regular = h.requests30 + h.callTaps30 + h.callBacks30 >= 5;
+  return (
+    <span className="text-xs text-zinc-500">
+      {regular ? <span className="mr-1 rounded-full bg-amber-100 px-2 py-0.5 font-semibold text-amber-900">Regular</span> : null}
+      Last 30 days: {part(h.requests30, h.callTaps30, h.callBacks30)} · In all: {part(h.requestsAll, h.callTapsAll, h.callBacksAll)}
+    </span>
+  );
+}
+
+const CALL_BACK_DONE = { called: "Called", no_answer: "No answer", done: "Done" } as const;
 type Counts = { messages: number; readOnAir: number; senders: number; likes: number; fires: number; votes?: number; callTaps: number; total: number };
 type QueueShow = {
   showId: string;
@@ -37,6 +72,7 @@ type QueueShow = {
   startsAt: string;
   endsAt: string;
   live: boolean;
+  callBacks?: CallBack[];
   /** When the RJ reviews requests (null: no set time), and how many 15-minute parts the show has. */
   reviewAt?: string | null;
   slots?: number;
@@ -100,6 +136,17 @@ export default function SongQueue({ path = "/shows/song-requests/rj", readOnly =
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : failText);
+    } finally {
+      setBusy(null);
+    }
+  }
+  async function markCallBack(id: string, status: "called" | "no_answer" | "done" | "new") {
+    setBusy(id);
+    try {
+      await api(`/shows/call-backs/${id}`, { method: "PATCH", body: JSON.stringify({ status }) });
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not update the call back.");
     } finally {
       setBusy(null);
     }
@@ -180,6 +227,58 @@ export default function SongQueue({ path = "/shows/song-requests/rj", readOnly =
                 onChange={load}
               />
             ) : null}
+            {show.callBacks?.length ? (
+              <div className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50/50 p-3">
+                <p className="text-sm font-bold text-emerald-900">
+                  Call-back requests ({show.callBacks.filter((c) => c.status === "new").length} waiting)
+                </p>
+                <ul className="mt-2 space-y-2">
+                  {show.callBacks.map((c) => (
+                    <li key={c.id} className="rounded-lg border border-emerald-100 bg-white p-3">
+                      <p className="font-semibold text-zinc-900">{c.listenerName}</p>
+                      <HistoryLine h={c.history} />
+                      {c.note ? <p className="mt-1 text-sm text-zinc-700">“{c.note}”</p> : null}
+                      {c.status === "new" ? (
+                        <div className="mt-2 flex flex-wrap items-center gap-2">
+                          {c.phone ? (
+                            <a href={`tel:${c.phone}`} className="inline-flex min-h-9 items-center rounded-full bg-emerald-600 px-3 text-sm font-semibold text-white hover:bg-emerald-700">
+                              Call {c.phone}
+                            </a>
+                          ) : (
+                            <span className="text-sm text-zinc-500">Number shown to staff who can edit programmes</span>
+                          )}
+                          {readOnly
+                            ? null
+                            : (["called", "no_answer", "done"] as const).map((st) => (
+                                <button
+                                  key={st}
+                                  type="button"
+                                  disabled={busy === c.id}
+                                  onClick={() => void markCallBack(c.id, st)}
+                                  className="min-h-9 rounded-full border border-zinc-300 bg-white px-3 text-sm font-semibold text-zinc-700 hover:bg-zinc-50 disabled:opacity-60"
+                                >
+                                  {CALL_BACK_DONE[st]}
+                                </button>
+                              ))}
+                        </div>
+                      ) : (
+                        <p className="mt-1 text-sm text-zinc-600">
+                          {CALL_BACK_DONE[c.status]}
+                          {readOnly ? null : (
+                            <>
+                              {" · "}
+                              <button type="button" disabled={busy === c.id} onClick={() => void markCallBack(c.id, "new")} className="font-semibold hover:underline">
+                                Undo
+                              </button>
+                            </>
+                          )}
+                        </p>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
             {show.requests.length === 0 ? (
               <p className="mt-1 text-sm text-zinc-500">No {words.items} yet.</p>
             ) : (
@@ -217,6 +316,7 @@ export default function SongQueue({ path = "/shows/song-requests/rj", readOnly =
                           from {r.listenerName}
                           {kind === "song" && r.message ? <> · “{r.message}”</> : null}
                         </p>
+                        <p className="mt-0.5"><HistoryLine h={r.history} /></p>
                       </div>
                       {readOnly ? (
                         <p className="mt-1 text-sm text-zinc-500">

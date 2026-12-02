@@ -29,7 +29,10 @@ export class MyMessagesService {
            WHERE NOT r."fromBusiness" AND r."readAt" IS NULL AND l."withdrawnAt" IS NULL) AS "businessNew",
          (SELECT count(*)::int FROM song_requests q JOIN listeners me ON me.id = q."listenerId"
            WHERE q."listenerId" = $1 AND q."showOccurrenceId" IS NOT NULL
-             AND GREATEST(q."pickedAt", q."goingOnAirAt", q."handledAt") > GREATEST(COALESCE(me."activitySeenAt", '-infinity'), now() - interval '7 days')) AS activity`,
+             AND GREATEST(q."pickedAt", q."goingOnAirAt", q."handledAt") > GREATEST(COALESCE(me."activitySeenAt", '-infinity'), now() - interval '7 days'))
+         + (SELECT count(*)::int FROM call_backs c JOIN listeners me ON me.id = c."listenerId"
+             WHERE c."listenerId" = $1 AND c.status IN ('called', 'no_answer', 'done')
+               AND c."handledAt" > GREATEST(COALESCE(me."activitySeenAt", '-infinity'), now() - interval '7 days')) AS activity`,
       [listenerId],
     );
     return { replies: row.replies, businessNew: row.businessNew, activity: row.activity };

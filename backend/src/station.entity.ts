@@ -61,6 +61,14 @@ export class Station {
   @Column({ type: 'varchar', length: 255, nullable: true })
   contactEmail: string | null;
 
+  /** Instagram handle, without the @. */
+  @Column({ type: 'varchar', length: 30, nullable: true })
+  instagram: string | null;
+
+  /** Shown to listeners, e.g. "94.3 FM". */
+  @Column({ type: 'varchar', length: 20, nullable: true })
+  frequency: string | null;
+
   @CreateDateColumn()
   createdAt: Date;
 

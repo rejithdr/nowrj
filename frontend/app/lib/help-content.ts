@@ -42,7 +42,9 @@ const listener: HelpRole = {
       steps: [
         { text: "The home page has “Live now”, “Coming up” (the next 24 hours), “Recently aired” and “All programmes”." },
         { text: "To look for someone, tap “Search” at the top (or “Find RJs” at the bottom of any page) and type a name. Use “RJs”, “Stations” or “Programmes” to narrow it down.", shot: "listener-search", alt: "The search page" },
-        { text: "Open an RJ's page and tap “Follow” to keep up with their shows." },
+        { text: "Tap “Follow” on a show card and choose the programme, the RJ, or both. Their shows then appear under “Following” at the top of the home page." },
+        { text: "The same menu has the RJ's and the station's Instagram, if they've added it." },
+        { text: "Tap a station's name, or a station under “Stations” on the home page, to see everything on that station." },
         { text: "Tap “Call the show” on a show card to dial the studio during the show." },
       ],
     },
@@ -76,6 +78,19 @@ const listener: HelpRole = {
         { text: "Afterwards, “You were on air!” lets you share “Share: I was on air”. If it wasn't picked, tap “Send it to the next show”." },
       ],
       tips: ["To be reminded of a show every day, tap “Remind me” on its programme page."],
+    },
+    {
+      slug: "call-back",
+      title: "Ask the studio to call you",
+      summary: "On some programmes you can ask the RJ to call you during the show.",
+      open: { label: "Live now", href: "/" },
+      steps: [
+        { text: "On a live or coming show, tap “Request a call back”. You only see it on programmes that take call backs." },
+        { text: "Enter “Your phone number” and, if you like, what you'd like to talk about. Tap “Ask them to call me”." },
+        { text: "Keep your phone close during the show. Your call may go on air." },
+        { text: "Changed your mind? Tap “Request a call back” again, then “Cancel my request”. You can follow it in “My activity”." },
+      ],
+      tips: ["Only the show's RJs and station team see your number. It is deleted after 30 days."],
     },
     {
       slug: "react",
@@ -209,6 +224,7 @@ const rj: HelpRole = {
       steps: [
         { text: "Under “Your profile”, tap “Change photo” to add a clear photo of yourself." },
         { text: "Change “RJ name” and tap “Save name”." },
+        { text: "Add your Instagram under “Instagram (optional)” and tap “Save Instagram”. Listeners see it on your page and when they follow you." },
         { text: "Tap “View public profile” to see your page as listeners do." },
       ],
     },
@@ -243,7 +259,23 @@ const rj: HelpRole = {
         { text: "The listener sees “Picked!” with the time, and can tell friends to tune in. Tap “Change” to move it." },
         { text: "During the show, tap “Going on air soon” (Now, ~5 min or ~10 min) just before you read one, then “Played” or “Read on air” as usual." },
       ],
-      tips: ["Messages marked “After review” arrived late. You can still pick them.", "“Don't read on air” messages can't be picked or announced."],
+      tips: [
+        "Messages marked “After review” arrived late. You can still pick them.",
+        "“Don't read on air” messages can't be picked or announced.",
+        "Under each name you see how often that listener has sent requests, tapped Call and asked for call backs at your station, in the last 30 days and in all. “Regular” marks people who are very active this month.",
+      ],
+    },
+    {
+      slug: "call-backs",
+      title: "Call listeners back",
+      summary: "Listeners can ask you to call them during the show, if the programme allows it.",
+      open: { label: "Listener messages", href: "/rj/dashboard" },
+      steps: [
+        { text: "Turn it on in the programme's settings: tick “Listeners can ask for a call back”. Stations can turn it on from their dashboard too." },
+        { text: "Requests appear in “Listener messages” under “Call-back requests”, with the listener's note and how often they've called and written before." },
+        { text: "Tap “Call” with the number to dial them. Then tap “Called”, “No answer” or “Done”. “Undo” goes back." },
+      ],
+      tips: ["Numbers are deleted after 30 days. Don't save them anywhere else."],
     },
     {
       slug: "live-queue",
@@ -368,14 +400,16 @@ const station: HelpRole = {
         { text: "Tap the button under the programme (it reads “Add call-in number · Song requests · Edit” until a number is set) to set the studio number listeners call." },
         { text: "In the same form, under “What listeners can send”, choose “Song requests” or “Ask a question”." },
         { text: "Under “Listeners on the show”, tick “Can ask to take part” and/or “Can nominate someone”, and write the “Invitation shown to listeners”, for example “Nominate a friend for a wrong-number prank call”." },
+        { text: "Tick “Listeners can ask for a call back” to show a “Request a call back” button on live and coming shows. You can also set “When the RJ picks listener requests” here." },
       ],
     },
     {
       slug: "districts",
-      title: "Choose the districts your station reaches",
-      summary: "Listeners who pick those districts see your station.",
+      title: "Your frequency, Instagram and districts",
+      summary: "What listeners see about your station, and where they see it.",
       open: { label: "Station dashboard", href: "/station/dashboard" },
       steps: [
+        { text: "Under “What listeners see about your station”, enter your “Frequency” (like 94.3 FM) and, if you like, your “Station Instagram”, then tap “Save”. They show on show cards and your station page." },
         { text: "Find “Districts” your station reaches and tick each district your signal covers." },
         { text: "Tap “Save districts”. Until you choose, listeners in every district see the station." },
       ],
@@ -388,6 +422,8 @@ const station: HelpRole = {
       steps: [
         { text: "“Listener messages” lists shows that are live, in the next 24 hours, or ended in the last 2 hours, with how many messages are waiting." },
         { text: "Tap “Played” / “Answered” or “Skip” for each one, and “Undo” if needed. You can also “Start a poll”." },
+        { text: "Each listener's line shows how often they've sent requests, tapped Call and asked for call backs here: “Last 30 days” and “In all”." },
+        { text: "If the programme takes call backs, “Call-back requests” appear above the messages. Tap “Call”, then “Called”, “No answer” or “Done”." },
       ],
     },
     {

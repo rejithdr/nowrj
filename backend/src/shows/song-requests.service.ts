@@ -17,6 +17,7 @@ import { CONTACT_RULE_MESSAGE, hasContactDetails } from './text-rules';
 import { isRepeatAiring } from '../recordings/airings';
 import { pollsForShows } from '../polls/polls';
 import { onAirName, readOnAirConsent } from './on-air';
+import { callBacksForShows, callerHistory } from './call-backs';
 import { arrivedAfterReview, canSignalOnAir, reviewAt, slotCount, slotRange, validSlot } from './review-rules';
 
 /** The same limit applies to song requests and to questions. */
@@ -65,6 +66,9 @@ export function requestsOpen(show: { startsAt: Date; endsAt: Date; status: strin
 
 type QueueRow = {
   showId: string;
+  stationId: string | null;
+  programmeId: string;
+  listenerId: string | null;
   startsAt: string;
   endsAt: string;
   programmeName: string;
@@ -339,18 +343,40 @@ export class SongRequestsService {
     );
   }
 
-  private async build(rows: QueueRow[], now: Date, by: 'rj' | 'station') {
+  private async build(rows: QueueRow[], now: Date, by: 'rj' | 'station', withPhones: boolean) {
+    const m = this.dataSource.manager;
     await this.markSeen(rows, by);
     const ids = [...new Set(rows.map((r) => r.showId))];
     const counts = await this.counts(ids);
-    const polls = await pollsForShows(this.dataSource.manager, ids, now);
-    return this.group(rows, now, counts).map((show) => ({ ...show, polls: polls.get(show.showId) ?? [] }));
+    const polls = await pollsForShows(m, ids, now);
+    const callBacks = await callBacksForShows(m, ids, withPhones);
+    const showOf = new Map(rows.map((r) => [r.showId, r]));
+    // How often each listener here has sent requests, tapped Call and asked for call backs at this station.
+    const pairs: { stationId: string | null; programmeId: string; listenerId: string }[] = [];
+    for (const r of rows) if (r.listenerId) pairs.push({ stationId: r.stationId, programmeId: r.programmeId, listenerId: r.listenerId });
+    for (const [showId, list] of callBacks) {
+      const s = showOf.get(showId)!;
+      for (const c of list) pairs.push({ stationId: s.stationId, programmeId: s.programmeId, listenerId: c.listenerId });
+    }
+    const history = await callerHistory(m, pairs, now);
+    const historyFor = (showId: string, listenerId: string | null) => {
+      const s = showOf.get(showId)!;
+      return listenerId ? history.get(`${s.stationId ?? s.programmeId}:${listenerId}`) ?? null : null;
+    };
+    const listenerOf = new Map(rows.filter((r) => r.id).map((r) => [r.id!, r.listenerId]));
+    return this.group(rows, now, counts).map((show) => ({
+      ...show,
+      requests: show.requests.map((r) => ({ ...r, history: historyFor(show.showId, listenerOf.get(r.id) ?? null) })),
+      callBacks: (callBacks.get(show.showId) ?? []).map(({ listenerId, ...c }) => ({ ...c, history: historyFor(show.showId, listenerId) })),
+      polls: polls.get(show.showId) ?? [],
+    }));
   }
 
   private queue(filterSql: string, param: string, now: Date) {
     return this.dataSource.query(
       `
-      SELECT o.id AS "showId", o."startsAt", o."endsAt", p.name AS "programmeName", p."interactionType", p."reviewMinutesBefore",
+      SELECT o.id AS "showId", o."stationId", o."programmeId", r."listenerId",
+             o."startsAt", o."endsAt", p.name AS "programmeName", p."interactionType", p."reviewMinutesBefore",
              r."plannedSlot", r."goingOnAirAt", r."goingOnAirIn",
              r.id, r.kind, r."songTitle", r.artist, r.message, r.status, r."createdAt",
              r."dedicatedTo", r."nameOnAir", r."okOnAir", r."seenAt", r."seenBy",
@@ -380,14 +406,16 @@ export class SongRequestsService {
       rj.id,
       now,
     );
-    return this.build(rows, now, 'rj');
+    return this.build(rows, now, 'rj', true);
   }
 
   /** The same queue for every show aired on a station, for staff with Programmes view. */
   async forStation(listenerId: string, stationId: string, now = new Date()) {
     await assertStationAccess(this.dataSource.manager, listenerId, stationId, 'programmes', 'view');
     const rows = await this.queue(`o."stationId" = $1`, stationId, now);
-    return this.build(rows, now, 'station');
+    // Call-back phone numbers only for staff who can act on them.
+    const withPhones = await hasStationAccess(this.dataSource.manager, listenerId, stationId, 'programmes', 'edit');
+    return this.build(rows, now, 'station', withPhones);
   }
 
   /**

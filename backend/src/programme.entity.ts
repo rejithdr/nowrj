@@ -85,6 +85,10 @@ export class Programme {
   @Column({ type: 'smallint', default: 60 })
   reviewMinutesBefore: number;
 
+  /** Listeners can ask the studio to call them back during a show. */
+  @Column({ type: 'boolean', default: false })
+  callBack: boolean;
+
   @CreateDateColumn()
   createdAt: Date;
 

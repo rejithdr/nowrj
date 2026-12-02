@@ -49,13 +49,24 @@ export type ProgrammeInput = {
   callInPhone?: string | null;
   /** Minutes before each show when the RJ reviews requests (0 = no set time). */
   reviewMinutesBefore?: unknown;
+  /** Listeners can ask the studio to call them back during the show. */
+  callBack?: unknown;
 };
 
-/** Reads the review time setting, if sent. */
-export function reviewSetting(value: unknown): { reviewMinutesBefore?: number } {
-  const minutes = parseReviewMinutes(value);
+/**
+ * The studio's own settings for a programme (network copies included): the
+ * review time and whether listeners can ask for a call back. Only fields sent.
+ */
+export function studioSettings(input: { reviewMinutesBefore?: unknown; callBack?: unknown }): { reviewMinutesBefore?: number; callBack?: boolean } {
+  const out: { reviewMinutesBefore?: number; callBack?: boolean } = {};
+  const minutes = parseReviewMinutes(input.reviewMinutesBefore);
   if (typeof minutes === 'string') throw new BadRequestException(minutes);
-  return minutes === undefined ? {} : { reviewMinutesBefore: minutes };
+  if (minutes !== undefined) out.reviewMinutesBefore = minutes;
+  if (input.callBack !== undefined) {
+    if (typeof input.callBack !== 'boolean') throw new BadRequestException('Choose whether listeners can ask for a call back.');
+    out.callBack = input.callBack;
+  }
+  return out;
 }
 
 /** Weekday order: earliest first day, then earliest start time. */
@@ -328,6 +339,7 @@ export class RjDashboardService {
         'p.participation AS "participation"',
         'p.participationPrompt AS "participationPrompt"',
         'p.reviewMinutesBefore AS "reviewMinutesBefore"',
+        'p.callBack AS "callBack"',
         'p.networkProgrammeId IS NOT NULL AS "isNetwork"',
         'p.isActive AS "isActive"',
         's.name AS "stationName"',
@@ -349,6 +361,7 @@ export class RjDashboardService {
         participation: string;
         participationPrompt: string | null;
         reviewMinutesBefore: number;
+        callBack: boolean;
         isNetwork: boolean;
         isActive: boolean;
         stationName: string | null;
@@ -394,7 +407,7 @@ export class RjDashboardService {
       bySlotOrder({ daysOfWeek: a.days, startTime: a.startTime }, { daysOfWeek: b.days, startTime: b.startTime }),
     );
     const callInPhone = clean(input.callInPhone);
-    const review = reviewSetting(input.reviewMinutesBefore);
+    const review = studioSettings(input);
     const stationId = clean(input.stationId);
     const stationInviteId = clean(input.stationInviteId);
 
@@ -615,10 +628,11 @@ export class RjDashboardService {
       participation?: unknown;
       participationPrompt?: unknown;
       reviewMinutesBefore?: unknown;
+      callBack?: unknown;
       confirmDrop?: unknown;
     },
   ) {
-    const settings = { ...programmeSettings(input), ...participationSettings(input), ...reviewSetting(input.reviewMinutesBefore) };
+    const settings = { ...programmeSettings(input), ...participationSettings(input), ...studioSettings(input) };
     const name = input.name === undefined ? undefined : clean(input.name);
     if (name !== undefined) {
       if (!name) throw new BadRequestException('Enter the programme name.');
@@ -651,6 +665,7 @@ export class RjDashboardService {
         participation: programme.participation,
         participationPrompt: programme.participationPrompt,
         reviewMinutesBefore: programme.reviewMinutesBefore,
+        callBack: programme.callBack,
       };
     });
   }

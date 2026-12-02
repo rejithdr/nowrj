@@ -17,7 +17,7 @@ import { RjStationAffiliation } from '../rj-station-affiliation.entity';
 import { describeDays, sortSlots } from '../programmes/schedule-rules';
 import { clean, PHONE, transferProgrammeToStation, writeAudit } from './helpers';
 import { assertStationAccess } from '../orgs/access';
-import { programmeSettings, reviewSetting } from '../rjs/rj-dashboard.service';
+import { programmeSettings, studioSettings } from '../rjs/rj-dashboard.service';
 
 const OPEN = ['awaiting_rj', 'rejected_by_rj'] as const;
 
@@ -58,6 +58,7 @@ export class ClaimsService {
         participation: p.participation,
         participationPrompt: p.participationPrompt,
         reviewMinutesBefore: p.reviewMinutesBefore,
+        callBack: p.callBack,
         isNetwork: Boolean(p.networkProgrammeId),
         ownedByStation: p.ownerStationId === stationId,
         ownerRjName: owners.find((rj) => rj.id === p.ownerRjId)?.name ?? null,
@@ -123,17 +124,18 @@ export class ClaimsService {
       participation?: string;
       participationPrompt?: string | null;
       reviewMinutesBefore?: unknown;
+      callBack?: unknown;
     },
   ) {
     const listenerSettings = { ...programmeSettings(input), ...participationSettings(input) };
-    const settings = { ...listenerSettings, ...reviewSetting(input.reviewMinutesBefore) };
+    const settings = { ...listenerSettings, ...studioSettings(input) };
     const m = this.dataSource.manager;
     await assertStationAccess(m, listenerId, stationId, 'programmes', 'edit');
     const programme = await m.findOneBy(Programme, { id: programmeId });
     if (!programme || programme.ownerStationId !== stationId) {
       throw new ForbiddenException('Only programmes your station owns can be changed here.');
     }
-    // The review time is the station's own; the rest of a network programme's settings come from the network office.
+    // The review time and call backs are the station's own; the rest of a network programme's settings come from the network office.
     if (programme.networkProgrammeId && Object.keys(listenerSettings).length) {
       throw new ForbiddenException('The network office sets the name and settings of a network programme.');
     }

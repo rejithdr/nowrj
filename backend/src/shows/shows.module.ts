@@ -11,11 +11,12 @@ import { ScheduleException } from '../schedule-exception.entity';
 import { SongRequest } from '../song-request.entity';
 import { EngagementEvent } from '../engagement-event.entity';
 import { ActivityController, ActivityService, CalendarController, MomentController } from './activity';
+import { CallBacksController, CallBacksService } from './call-backs';
 
 @Module({
   imports: [TypeOrmModule.forFeature([ShowOccurrence, ShowOccurrenceHost, EngagementEvent, SongRequest, ScheduleException])],
-  controllers: [ShowsController, ActivityController, CalendarController, MomentController],
-  providers: [ShowsService, EngagementService, SongRequestsService, ShowChangesService, ActivityService],
+  controllers: [ShowsController, ActivityController, CalendarController, MomentController, CallBacksController],
+  providers: [ShowsService, EngagementService, SongRequestsService, ShowChangesService, ActivityService, CallBacksService],
   exports: [ShowsService],
 })
 export class ShowsModule {}

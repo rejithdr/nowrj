@@ -62,6 +62,7 @@ export class RjsController {
       name?: string;
       phone?: string | null;
       photoUrl?: string | null;
+      instagram?: string | null;
     },
   ) {
     if (!req.isAuthenticated()) {

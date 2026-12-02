@@ -5,6 +5,7 @@ import ReportButton from "../../ReportButton";
 import { Avatar, fetchPage, fetchShows, NotFound, PageFrame, ProgrammeRow, ShowsNow, type ProgrammeSummary } from "../../lib/public-pages";
 import type { Metadata } from "next";
 import ShareButton from "../../lib/share-button";
+import InstagramIcon from "../../lib/instagram-icon";
 
 export const instant = false;
 
@@ -17,6 +18,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 }
 
 type RjPage = {
+  instagram?: string | null;
   id: string;
   name: string;
   slug: string;
@@ -38,7 +40,7 @@ export default async function RjProfilePage({ params }: { params: Promise<{ slug
           <Avatar name={rj.name} photoUrl={rj.photoUrl} size="lg" />
           <div className="min-w-0">
             <p className="text-sm font-semibold uppercase tracking-widest text-orange-600">Radio jockey</p>
-            <h1 className="mt-1 text-3xl font-extrabold text-zinc-900">RJ {rj.name}</h1>
+            <h1 className="mt-1 text-3xl font-extrabold text-zinc-900">{/^rj\b/i.test(rj.name) ? rj.name : `RJ ${rj.name}`}</h1>
             {rj.station ? (
               <Link
                 href={`/station/${rj.station.slug}`}
@@ -53,6 +55,10 @@ export default async function RjProfilePage({ params }: { params: Promise<{ slug
         <div className="mt-6 border-t border-zinc-100 pt-5">
           <FollowButton rjId={rj.id} />
           <div className="mt-2 flex flex-wrap items-center gap-2">
+            {rj.instagram ? (
+            <a href={`https://www.instagram.com/${rj.instagram}/`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-pink-200 bg-pink-50 px-4 text-sm font-semibold text-pink-800 hover:bg-pink-100">
+              <InstagramIcon size={15} /> @{rj.instagram}
+            </a>) : null}
             <ShareButton path={`/rj/${rj.slug}`} text={`Follow ${rj.name}${rj.station ? ` (${rj.station.name})` : ""} on NowRJ: see their shows, request songs and call in.`} />
             <ReportButton targetType="rj" targetId={rj.id} label="Report this RJ" />
           </div>

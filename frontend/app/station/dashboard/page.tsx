@@ -7,6 +7,7 @@ import EngagementPanel from "../../lib/engagement";
 import PilotNumbers from "../../lib/pilot-numbers";
 import StationRecordings from "../../lib/station-recordings";
 import { StationDistricts } from "../../lib/districts";
+import { StationListenerDetails } from "../../lib/station-listener-details";
 import StationAds from "../../lib/station-ads";
 import AuthControls from "../../AuthControls";
 import UpcomingShows from "../../lib/show-changes";
@@ -16,7 +17,7 @@ import GuestSessions from "../../lib/guest-sessions";
 import NetworkCarry from "../../lib/network-carry";
 import TeamInbox from "../../lib/team-inbox";
 import { ParticipationSettings, type ParticipationMode } from "../../lib/participation-settings";
-import { InteractionSettings, ReviewTimeSetting } from "../../lib/interaction-settings";
+import { CallBackSetting, InteractionSettings, ReviewTimeSetting } from "../../lib/interaction-settings";
 import type { InteractionType } from "../../lib/interaction";
 import { api, Card, inputClass, isSignedIn, Notice, primaryButton, quietButton, signInAndReturn, StatusPill } from "../../lib/ui";
 import { HelpHeading, HelpLink } from "../../lib/help";
@@ -50,6 +51,7 @@ type StationProgramme = {
   participation?: ParticipationMode;
   participationPrompt?: string | null;
   reviewMinutesBefore?: number;
+  callBack?: boolean;
   /** The station's copy of a network programme: name and settings come from the network office. */
   isNetwork?: boolean;
   ownedByStation: boolean;
@@ -225,6 +227,8 @@ function StationPanel({ entry }: { entry: MyStation }) {
 
           {can("programmes", "view") ? (
             <>
+              <HelpHeading className="mt-8" title="What listeners see about your station" role="station" guide="districts" />
+              <StationListenerDetails stationId={station.id} readOnly={!editProgrammes} />
               <HelpHeading className="mt-8" title={<>Districts {station.name} reaches</>} role="station" guide="districts" />
               <StationDistricts base={`/districts/stations/${station.id}`} readOnly={!editProgrammes} />
             </>
@@ -331,6 +335,7 @@ function CallInEditor({ stationId, programme, onSaved }: { stationId: string; pr
   const [mode, setMode] = useState<ParticipationMode>(programme.participation ?? "off");
   const [prompt, setPrompt] = useState(programme.participationPrompt ?? "");
   const [review, setReview] = useState(programme.reviewMinutesBefore ?? 60);
+  const [callBack, setCallBack] = useState(Boolean(programme.callBack));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -358,8 +363,8 @@ function CallInEditor({ stationId, programme, onSaved }: { stationId: string; pr
         });
       }
       // The review time is the station's own, network programmes included.
-      if (review !== (programme.reviewMinutesBefore ?? 60)) {
-        await api(`${base}/settings`, { method: "PATCH", body: JSON.stringify({ reviewMinutesBefore: review }) });
+      if (review !== (programme.reviewMinutesBefore ?? 60) || callBack !== Boolean(programme.callBack)) {
+        await api(`${base}/settings`, { method: "PATCH", body: JSON.stringify({ reviewMinutesBefore: review, callBack }) });
       }
       setEditing(false);
       await onSaved();
@@ -397,6 +402,7 @@ function CallInEditor({ stationId, programme, onSaved }: { stationId: string; pr
         </>
       )}
       <ReviewTimeSetting id={programme.id} minutes={review} onMinutes={setReview} />
+      <CallBackSetting id={programme.id} on={callBack} onChange={setCallBack} />
       <div className="flex gap-2">
         <button type="button" onClick={() => void save()} disabled={busy} className={primaryButton}>
           {busy ? <LoaderCircle size={16} className="animate-spin" aria-hidden="true" /> : <Check size={16} aria-hidden="true" />}

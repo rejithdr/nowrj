@@ -32,6 +32,24 @@ type Item = {
   shareable: boolean;
 };
 
+type CallBackItem = {
+  id: string;
+  status: "new" | "called" | "no_answer" | "done";
+  note: string | null;
+  startsAt: string;
+  programmeName: string;
+  programmeSlug: string;
+  stationName: string | null;
+  showEnded: boolean;
+};
+
+const CALL_BACK_TEXT = {
+  new: "Call back requested. Keep your phone close during the show.",
+  called: "The studio called you.",
+  no_answer: "The studio tried to call but couldn't get through.",
+  done: "Done. Thanks for taking part!",
+} as const;
+
 const ICON = { song: Music, dedication: Heart, message: MessageCircle, question: MessageCircleQuestion } as const;
 
 function gcal(item: Item) {
@@ -157,14 +175,16 @@ function ActivityCard({ item, onChange }: { item: Item; onChange: () => Promise<
 export default function ActivityPage() {
   const [signedIn, setSignedIn] = useState(true);
   const [items, setItems] = useState<Item[] | null>(null);
+  const [callBacks, setCallBacks] = useState<CallBackItem[]>([]);
   const [error, setError] = useState("");
   const [now, setNow] = useState(0);
 
   const load = useCallback(async () => {
     try {
-      const data = await api<{ items: Item[] }>("/me/activity");
+      const data = await api<{ items: Item[]; callBacks?: CallBackItem[] }>("/me/activity");
       setNow(Date.now());
       setItems(data.items);
+      setCallBacks(data.callBacks ?? []);
       setError("");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load your activity.");
@@ -213,13 +233,32 @@ export default function ActivityPage() {
           <Notice kind="error" text={error} />
         ) : !items ? (
           <p className="mt-6 text-zinc-600"><LoaderCircle className="mr-2 inline animate-spin" size={18} aria-hidden="true" />Loading…</p>
-        ) : items.length === 0 ? (
+        ) : items.length === 0 && callBacks.length === 0 ? (
           <Card>
             <p className="text-zinc-700">Nothing yet. Tap &ldquo;Request or dedicate&rdquo; on a show to send your first one.</p>
             <Link href="/" className={`${primaryButton} mt-4`}>See what&apos;s on</Link>
           </Card>
         ) : (
           <>
+            {callBacks.length ? (
+              <section className="mt-6">
+                <h2 className="text-sm font-bold uppercase tracking-wide text-zinc-500">Call backs</h2>
+                <ul className="mt-2 space-y-3">
+                  {callBacks.map((c) => (
+                    <li key={c.id} className="rounded-2xl border border-emerald-200 bg-white p-4 shadow-sm">
+                      <p className="text-xs font-semibold text-zinc-500">
+                        <Link href={`/programme/${c.programmeSlug}`} className="text-zinc-700 hover:text-orange-700">{c.programmeName}</Link>
+                        {c.stationName ? ` · ${c.stationName}` : ""} · {dayDate(c.startsAt)}, {hm(c.startsAt)}
+                      </p>
+                      {c.note ? <p className="mt-1 text-zinc-900">“{c.note}”</p> : null}
+                      <p className="mt-2 rounded-xl bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-900">
+                        {c.status === "new" && c.showEnded ? "The show has ended. The studio didn't get to call this time." : CALL_BACK_TEXT[c.status]}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ) : null}
             {coming.length ? (
               <section className="mt-6">
                 <h2 className="text-sm font-bold uppercase tracking-wide text-zinc-500">Coming up</h2>

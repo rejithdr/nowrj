@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { Camera, LoaderCircle, Trash2 } from "lucide-react";
 import { API, api, inputClass, labelClass, Notice, primaryButton, quietButton } from "./ui";
 
-type Profile = { name: string; photoUrl?: string | null };
+type Profile = { name: string; photoUrl?: string | null; instagram?: string | null };
 
 /** Turns any photo into a small square JPEG in the browser before uploading. */
 export async function squareJpeg(file: File, size = 480): Promise<Blob> {
@@ -25,7 +25,8 @@ export async function squareJpeg(file: File, size = 480): Promise<Blob> {
 /** Lets an RJ change their name and profile photo. */
 export function RjProfileEditor({ profile, onChange }: { profile: Profile; onChange: (p: Partial<Profile>) => void }) {
   const [name, setName] = useState(profile.name);
-  const [busy, setBusy] = useState<"name" | "photo" | null>(null);
+  const [instagram, setInstagram] = useState(profile.instagram ? `@${profile.instagram}` : "");
+  const [busy, setBusy] = useState<"name" | "photo" | "instagram" | null>(null);
   const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
 
@@ -40,6 +41,22 @@ export function RjProfileEditor({ profile, onChange }: { profile: Profile; onCha
       setMessage({ kind: "ok", text: "Name updated. Your programmes now show the new name." });
     } catch (e) {
       setMessage({ kind: "error", text: e instanceof Error ? e.message : "Could not save your name." });
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function saveInstagram(event: React.FormEvent) {
+    event.preventDefault();
+    setBusy("instagram");
+    setMessage(null);
+    try {
+      const saved = await api<{ instagram: string | null }>("/rjs/me", { method: "PATCH", body: JSON.stringify({ instagram: instagram.trim() || null }) });
+      onChange({ instagram: saved.instagram });
+      setInstagram(saved.instagram ? `@${saved.instagram}` : "");
+      setMessage({ kind: "ok", text: saved.instagram ? "Instagram saved. Listeners can open it from your page and show cards." : "Instagram removed." });
+    } catch (e) {
+      setMessage({ kind: "error", text: e instanceof Error ? e.message : "Could not save your Instagram." });
     } finally {
       setBusy(null);
     }
@@ -109,6 +126,16 @@ export function RjProfileEditor({ profile, onChange }: { profile: Profile; onCha
         <button type="submit" className={`${primaryButton} mt-3`} disabled={busy !== null || name.trim() === profile.name}>
           {busy === "name" ? <LoaderCircle size={16} className="animate-spin" aria-hidden="true" /> : null}
           Save name
+        </button>
+      </form>
+
+      <form onSubmit={saveInstagram} className="sm:basis-full">
+        <label htmlFor="rj-instagram" className={labelClass}>Instagram (optional)</label>
+        <input id="rj-instagram" className={inputClass} value={instagram} onChange={(e) => setInstagram(e.target.value)} maxLength={80} placeholder="@yourname" autoCapitalize="none" autoCorrect="off" />
+        <p className="mt-1.5 text-xs text-zinc-500">Listeners see an Instagram button on your page and when they follow you.</p>
+        <button type="submit" className={`${quietButton} mt-3`} disabled={busy !== null || instagram.trim().replace(/^@/, "").toLowerCase() === (profile.instagram ?? "")}>
+          {busy === "instagram" ? <LoaderCircle size={16} className="animate-spin" aria-hidden="true" /> : null}
+          Save Instagram
         </button>
       </form>
 

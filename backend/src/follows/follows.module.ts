@@ -6,6 +6,7 @@ import { ListenersModule } from '../listeners/listeners.module';
 import { RjsModule } from '../rjs/rjs.module';
 import { FollowsController } from './follows.controller';
 import { FollowsService } from './follows.service';
+import { ProgrammeFollowsController, ProgrammeFollowsService } from './programme-follows';
 
 @Module({
   imports: [
@@ -13,7 +14,7 @@ import { FollowsService } from './follows.service';
     ListenersModule,
     RjsModule,
   ],
-  controllers: [FollowsController],
-  providers: [FollowsService],
+  controllers: [FollowsController, ProgrammeFollowsController],
+  providers: [FollowsService, ProgrammeFollowsService],
 })
 export class FollowsModule {}

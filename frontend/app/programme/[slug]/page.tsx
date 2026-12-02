@@ -7,6 +7,7 @@ import TakePart from "../../lib/take-part";
 import PrivateComment from "../../lib/private-comment";
 import type { Metadata } from "next";
 import ShareButton from "../../lib/share-button";
+import FollowMenu from "../../lib/follow-menu";
 import CalendarButton from "../../lib/calendar-links";
 
 export const instant = false;
@@ -35,6 +36,7 @@ export default async function ProgrammePage({ params }: { params: Promise<{ slug
         <p className="text-sm font-semibold uppercase tracking-widest text-orange-600">Programme</p>
         <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-zinc-900 sm:text-4xl">{programme.name}</h1>
         <div className="mt-3 flex flex-wrap items-center gap-2">
+          <FollowMenu programme={programme} hosts={programme.hosts} station={programme.station} />
           <ShareButton
             path={`/programme/${programme.slug}`}
             programmeId={programme.id}

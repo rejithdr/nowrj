@@ -12,6 +12,7 @@ import PulseOpen from "./PulseOpen";
 import { ProgrammeRow, type ProgrammeSummary } from "./lib/public-pages";
 import { GuestCard, type GuestSession } from "./lib/guest-card";
 import { HelpLink } from "./lib/help";
+import FollowingRow from "./lib/following-row";
 export const instant = false;
 
 export default async function Home() {
@@ -53,6 +54,11 @@ export default async function Home() {
   } catch {
     // The page still renders; the notice below explains that shows could not be loaded.
   }
+
+  // Stations with shows now or in the next 24 hours, for the "Stations" links.
+  const stationsOnAir = [...new Map(
+    [...shows.live, ...shows.upcoming].filter((x) => x.station).map((x) => [x.station!.slug, x.station!]),
+  ).values()].sort((a, b) => a.name.localeCompare(b.name));
 
   return (
     <main className="min-h-screen px-4 py-5 sm:px-8">
@@ -97,6 +103,26 @@ export default async function Home() {
           <DistrictPicker districts={districts} current={districts.some((d) => d.id === saved) ? saved : null} />
         ) : null}
 
+        <FollowingRow
+          shows={[...shows.live.map((s) => ({ ...s, live: true })), ...shows.upcoming.map((s) => ({ ...s, live: false }))].map((s) => ({
+            id: s.id,
+            startsAt: s.startsAt,
+            live: s.live,
+            programme: { id: s.programme.id, name: s.programme.name, slug: s.programme.slug },
+            hosts: s.hosts.map((h) => ({ id: h.id, name: h.name })),
+            station: s.station ? { name: s.station.name } : null,
+          }))}
+        />
+        {stationsOnAir.length ? (
+          <nav aria-label="Stations" className="mb-4 flex flex-wrap items-center gap-2 text-sm">
+            <span className="font-semibold text-zinc-500">Stations:</span>
+            {stationsOnAir.map((st) => (
+              <Link key={st.slug} href={`/station/${st.slug}`} className="rounded-full border border-zinc-300 bg-white px-3 py-1.5 font-semibold text-zinc-700 hover:border-orange-300 hover:text-orange-700">
+                {st.name}{st.frequency ? ` ${st.frequency}` : ""}
+              </Link>
+            ))}
+          </nav>
+        ) : null}
         <nav aria-label="Programme sections" className="mb-7 flex flex-wrap gap-2">
           <a href="#live" className="rounded-full bg-orange-600 px-4 py-2 text-sm font-semibold text-white">
             Live now{shows.live.length ? ` (${shows.live.length})` : ""}

@@ -1,3 +1,4 @@
+import { readInstagram } from '../pages/social-rules';
 
 import {
   Injectable,
@@ -93,6 +94,7 @@ export class RjsService {
       name?: string;
       phone?: string | null;
       photoUrl?: string | null;
+      instagram?: string | null;
     },
   ) {
     const rj = await this.findOwnProfile(listenerId);
@@ -113,6 +115,12 @@ export class RjsService {
 
     if (data.phone !== undefined) {
       rj.phone = data.phone?.trim() || null;
+    }
+
+    if (data.instagram !== undefined) {
+      const ig = readInstagram(data.instagram);
+      if ('error' in ig) throw new BadRequestException(ig.error);
+      rj.instagram = ig.instagram;
     }
 
     // photoUrl is ignored here: it is set only by the photo upload (rj-photos.ts),

@@ -43,6 +43,12 @@ export class DataExportService {
         WHERE x."listenerId" = $1 ORDER BY x."createdAt" DESC LIMIT ${MAX_ROWS}`,
     );
 
+    const callBacks = await q<{ phone: string | null }>(
+      `SELECT c.phone, c.note, c.status, c."createdAt", c."handledAt", c."phoneClearedAt", p.name AS programme, o."startsAt" AS "show"
+         FROM call_backs c JOIN programmes p ON p.id = c."programmeId" JOIN show_occurrences o ON o.id = c."showOccurrenceId"
+        WHERE c."listenerId" = $1 ORDER BY c."createdAt" DESC LIMIT ${MAX_ROWS}`,
+    );
+
     const leads = await q<{ phone: string | null }>(
       `SELECT l.kind, l.name, l.phone, l.message, l."consentText", l.status, l."withdrawnAt", l."phoneClearedAt", l."createdAt",
               adv."businessName" AS business, c.title AS ad, s.name AS station,
@@ -83,6 +89,11 @@ export class DataExportService {
       follows: await q(
         `SELECT r.name AS rj, f."createdAt" FROM follows f JOIN rjs r ON r.id = f."rjId" WHERE f."listenerId" = $1 ORDER BY f."createdAt" DESC`,
       ),
+      followedProgrammes: await q(
+        `SELECT p.name AS programme, f."createdAt" FROM programme_follows f JOIN programmes p ON p.id = f."programmeId"
+          WHERE f."listenerId" = $1 ORDER BY f."createdAt" DESC`,
+      ),
+      callBackRequests: callBacks.map((r) => ({ ...r, phone: decryptText(r.phone) })),
       messagesToShows: await q(
         `SELECT s.kind, s."songTitle", s.artist, s.message, s."dedicatedTo", s."nameOnAir", s."okOnAir", s."askedOf", s.status,
                 p.name AS programme, s."createdAt"

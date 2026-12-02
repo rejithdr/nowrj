@@ -134,8 +134,26 @@ export class ActivityService {
        LIMIT 150`,
       [listenerId, new Date(now.getTime() - 60 * DAY)],
     );
+    const callBacks = await this.dataSource.query(
+      `SELECT c.id, c.status, c.note, c."createdAt", c."handledAt",
+              o.id AS "showId", o."startsAt", o."endsAt", o.status AS "showStatus",
+              p.name AS "programmeName", p.slug AS "programmeSlug", s.name AS "stationName"
+         FROM call_backs c
+         JOIN show_occurrences o ON o.id = c."showOccurrenceId"
+         JOIN programmes p ON p.id = c."programmeId"
+         LEFT JOIN stations s ON s.id = c."stationId"
+        WHERE c."listenerId" = $1 AND c.status <> 'cancelled' AND c."createdAt" > $2
+        ORDER BY o."startsAt" DESC LIMIT 50`,
+      [listenerId, new Date(now.getTime() - 60 * DAY)],
+    );
     await this.dataSource.query(`UPDATE listeners SET "activitySeenAt" = now() WHERE id = $1`, [listenerId]);
-    return { items: rows.map((r) => this.view(r, now)) };
+    return {
+      items: rows.map((r) => this.view(r, now)),
+      callBacks: (callBacks as { showStatus: string; endsAt: Date }[]).map((c) => ({
+        ...c,
+        showEnded: c.showStatus !== 'scheduled' || new Date(c.endsAt).getTime() <= now.getTime(),
+      })),
+    };
   }
 
   private async own(listenerId: string, id: string): Promise<Row> {

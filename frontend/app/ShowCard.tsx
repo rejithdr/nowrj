@@ -7,6 +7,8 @@ import ReportButton from "./ReportButton";
 import type { Poll } from "./lib/poll-types";
 import { API_URL } from "./lib/config";
 import ShareButton from "./lib/share-button";
+import CallBackButton from "./lib/call-back-button";
+import FollowMenu from "./lib/follow-menu";
 
 export type ApiShow = {
   id: string;
@@ -21,12 +23,14 @@ export type ApiShow = {
     noticeText?: string | null;
     /** Whether the programme invites listeners to take part or nominate someone. */
     participation?: "off" | "take_part" | "nominate" | "both";
+    /** Listeners can ask the studio to call them back. */
+    callBack?: boolean;
   };
   /** The station marked this time as a repeat of an earlier broadcast. */
   isRepeat?: boolean;
-  station: { name: string; slug: string } | null;
+  station: { name: string; slug: string; instagram?: string | null; frequency?: string | null } | null;
   invitedStationName: string | null;
-  hosts: { id: string; name: string; slug: string; photoUrl: string | null }[];
+  hosts: { id: string; name: string; slug: string; photoUrl: string | null; instagram?: string | null }[];
   likes: number;
   fires: number;
   canReact: boolean;
@@ -128,7 +132,7 @@ export default function ShowCard({ show, kind, now }: { show: ApiShow; kind: "li
           <p className="mt-0.5 text-sm text-zinc-600">
             {show.station ? (
               <Link href={`/station/${show.station.slug}`} className="hover:text-orange-700">
-                {show.station.name}
+                {show.station.name}{show.station.frequency ? ` ${show.station.frequency}` : ""}
               </Link>
             ) : (
               show.invitedStationName ? `${show.invitedStationName} (not on NowRJ yet)` : "Station not assigned"
@@ -185,11 +189,13 @@ export default function ShowCard({ show, kind, now }: { show: ApiShow; kind: "li
             mode={show.programme.interactionType ?? "song"}
             notice={show.programme.noticeText ?? null}
           /> : null}
+        {kind !== "recent" && show.programme.callBack && !show.isRepeat && !show.recording?.repeat ? <CallBackButton showId={show.id} programmeName={show.programme.name} /> : null}
         {show.programme.participation && show.programme.participation !== "off" ? (
           <Link href={`/programme/${show.programme.slug}#take-part`} className="inline-flex min-h-10 items-center rounded-full border border-orange-200 bg-orange-50 px-4 text-sm font-semibold text-orange-800 hover:bg-orange-100">
             {show.programme.participation === "nominate" ? "Nominate someone" : "Take part"}
           </Link>
         ) : null}
+        <FollowMenu programme={show.programme} hosts={show.hosts} station={show.station} />
         <ShareButton
           path={`/programme/${show.programme.slug}`}
           showId={show.id}
